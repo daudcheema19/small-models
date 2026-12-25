@@ -1,8 +1,9 @@
 """All GPU runs in one process, so one SIGTERM stops everything and the same command carries on.
-gpu train <minutes> <name> -- .venv/bin/python gpu_jobs.py speed|train --allow-gpu
+gpu train <minutes> <name> -- .venv/bin/python gpu_jobs.py speed|train|auto --allow-gpu   (absolute paths for both)
 
 speed: a few minutes per model; writes results/speed.json with memory, speed and the time the full plan needs.
 train: for each task, settings are compared on validation, then the best is repeated with two more seeds.
+auto:  speed, a line in the STATUS file, then train if the full plan takes under 15 hours.
 Test-set predictions are written for every run, but choices use validation log loss only."""
 import argparse
 import gc
@@ -23,6 +24,7 @@ SETTINGS = {
     "dialect": {"lr1": ["--lr", "1e-4"], "lr3": ["--lr", "3e-4"], "lr1-r64": ["--lr", "1e-4", "--rank", "64"]},
 }
 RUNS = Path("runs/gpu")
+STATUS = Path.home() / "portfolio/agents/small-models/STATUS"
 
 
 def go(task, name, model, extra, a, *more):
@@ -56,6 +58,19 @@ def speed(a):
     res["full_plan_hours"] = round(seconds / 3600, 2)
     Path("results/speed.json").write_text(json.dumps(res, indent=1) + "\n")
     print(json.dumps(res, indent=1), flush=True)
+    return res
+
+
+def auto(a):
+    r = speed(a)
+    q = r[f"dialect {QWEN}"]
+    with open(STATUS, "a") as f:
+        f.write(f"{time.strftime('%FT%T%z')} GPU speed test: {q['seconds_per_step']} s/step and {q['peak_gpu_gb']} GB for the largest job "
+                f"(Qwen3-0.6B, dialect); full plan about {r['full_plan_hours']} hours\n")
+        if r["full_plan_hours"] >= 15:
+            f.write("QUESTION: the full training plan is over 15 hours. Suggested: drop the repeat seeds, which more than halves it\n")
+    if r["full_plan_hours"] < 15:
+        full(a)
 
 
 def full(a):
@@ -75,8 +90,8 @@ def full(a):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("stage", choices=["speed", "train"])
+    ap.add_argument("stage", choices=["speed", "train", "auto"])
     ap.add_argument("--allow-gpu", action="store_true")
     a = ap.parse_args()
     T.install_stop()
-    (speed if a.stage == "speed" else full)(a)
+    {"speed": speed, "train": full, "auto": auto}[a.stage](a)

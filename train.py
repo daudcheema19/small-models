@@ -17,6 +17,9 @@ from pathlib import Path
 
 if "--allow-gpu" not in sys.argv:
     os.environ["CUDA_VISIBLE_DEVICES"] = ""
+else:
+    os.environ["HF_HUB_OFFLINE"] = "1"  # models are downloaded beforehand, pinned by revision
+os.environ["USE_HUB_KERNELS"] = "NO"  # Transformers would otherwise fetch and run extra GPU code
 
 import numpy as np
 import pandas as pd
