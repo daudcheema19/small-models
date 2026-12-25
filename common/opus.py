@@ -4,6 +4,7 @@ Each call has its own process and an empty working folder. Answers are appended 
 stopped run carries on where it was. Speed includes the CLI's start-up time. Cost is worked out from list prices."""
 import json
 import os
+import re
 import subprocess
 import tempfile
 import time
@@ -11,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 # USD per million tokens, Claude Opus 5.6, https://platform.claude.com/docs/en/about-claude/pricing, read 2026-12-25
+MODEL = "claude-opus-5-6"
 PRICE = {"input": 4.0, "cache_write_5m": 5.0, "cache_write_1h": 8.0, "cache_read": 0.20, "output": 20.0}
 
 
@@ -40,16 +42,44 @@ def ask(system, prompt, effort="low", timeout=180):
             "usage": o["usage"], "models": sorted(o.get("modelUsage", {})), "cost_usd": round(cost(o["usage"]), 6)}
 
 
+class UsageLimit(RuntimeError):
+    pass
+
+
+def ask_again(system, prompt, effort, tries=4):
+    """Retry passing faults; stop at once on a usage limit or a login problem."""
+    for i in range(tries):
+        try:
+            r = ask(system, prompt, effort)
+            if r["models"] != [MODEL]:
+                raise UsageLimit(f"answered by {r['models']}, not {MODEL}")
+            return r
+        except UsageLimit:
+            raise
+        except (RuntimeError, subprocess.TimeoutExpired) as e:
+            if re.search(r"limit reached|usage limit|hit your .*limit|limit .*reset|log ?in|authenticat|credit", str(e), re.I):
+                raise UsageLimit(str(e)[:300])
+            if i == tries - 1:
+                raise
+            time.sleep(10 * (i + 1))
+
+
 def run(items, system, out, effort="low", workers=2, limit=None):
-    """items: [(id, prompt)]. `limit` caps new calls. Stops at the first error, e.g. a usage limit."""
+    """items: [(id, prompt)]. `limit` caps new calls. Finished answers are kept if a later call stops the run."""
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     done = {json.loads(l)["id"] for l in out.read_text().splitlines()} if out.exists() else set()
     todo = [x for x in items if x[0] not in done][:limit]
     with ThreadPoolExecutor(workers) as ex, open(out, "a") as f:
         for i in range(0, len(todo), workers):
-            chunk = todo[i:i + workers]
-            for (id_, _), r in zip(chunk, ex.map(lambda x: ask(system, x[1], effort), chunk)):
-                f.write(json.dumps({"id": id_, "effort": effort, **r}) + "\n")
-                f.flush()
-    return [json.loads(l) for l in out.read_text().splitlines()]
+            jobs = [(id_, ex.submit(ask_again, system, p, effort)) for id_, p in todo[i:i + workers]]
+            error = None
+            for id_, j in jobs:
+                try:
+                    f.write(json.dumps({"id": id_, "effort": effort, **j.result()}) + "\n")
+                    f.flush()
+                except Exception as e:
+                    error = e
+            if error:
+                raise error
+    return [json.loads(l) for l in out.read_text().splitlines()] if out.exists() else []

@@ -1,12 +1,7 @@
 """Dialect guess for Opus. Prompts are developed on validation passages only.
-uv run python -m dialect.opus --set val --variant few --n 5"""
-import argparse
-import json
-
+Run with common/opus_run.py."""
 import pandas as pd
 
-from common.opus import run
-from common.score import accuracy, bootstrap
 from common.text import stable_hash
 from dialect.baselines import read
 from dialect.common import COUNTRIES, NAMES
@@ -25,22 +20,13 @@ def few_shot(train):
     return "Examples:\n\n" + "\n\n".join(f"Passage: {r.text}\nCountry: {r.country}" for r in t.itertuples())
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--set", default="val", choices=["val", "test", "news", "besstie"])
-    ap.add_argument("--variant", default="few", choices=["zero", "few"])
-    ap.add_argument("--effort", default="low")
-    ap.add_argument("--n", type=int, required=True)
-    a = ap.parse_args()
-    d = read(a.set)
-    d = d.assign(k=[stable_hash("opus", i) for i in d.id]).sort_values("k").head(a.n)
-    system = SYSTEM + ("\n\n" + few_shot(read("train")) if a.variant == "few" else "")
-    out = f"runs/opus/dialect-{a.set}-{a.variant}-{a.effort}.jsonl"
-    rows = {r["id"]: r for r in run([(r.id, f"Passage: {r.text}\nCountry:") for r in d.itertuples()], system, out, a.effort)}
-    pred = [rows[i]["answer"].strip().strip(".*").upper()[:2] for i in d.id]
-    print(out, "unusable answers:", sum(p not in COUNTRIES for p in pred), bootstrap(accuracy, d.country, pred))
-    print(json.dumps(rows[d.id.iloc[0]]["usage"]))
+def job(split, variant, n=None):
+    """(rows in a fixed random order, prompts, system prompt)"""
+    d = read(split)
+    d = d.assign(k=[stable_hash("opus", i) for i in d.id]).sort_values("k").head(n or len(d))
+    system = SYSTEM + ("\n\n" + few_shot(read("train", ["id", "country", "text"])) if variant == "few" else "")
+    return d, [(r.id, f"Passage: {r.text}\nCountry:") for r in d.itertuples()], system
 
 
-if __name__ == "__main__":
-    main()
+def parse(answer):
+    return answer.strip().strip(".*").upper()[:2]

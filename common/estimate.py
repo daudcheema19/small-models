@@ -7,7 +7,7 @@ import pandas as pd
 
 from common.opus import cost
 
-TUNE = {"headline": 300, "dialect": 300}  # validation items per prompt variant (zero and few examples)
+TUNE = {"headline": 300, "dialect": 300}  # as estimated before the run; it was then split into three prompts of 200
 FULL = {"headline": {"test": 2055}, "dialect": {"test": 2000, "news": 800, "besstie": 1800}}
 
 
