@@ -42,6 +42,7 @@ def main():
             for task in ["headline", "dialect"]:
                 ctx = b.new_context(**opts)
                 page = ctx.new_page()
+                page.set_default_timeout(15000)
                 page.on("console", lambda m: m.type in ("error", "warning") and problems.append(f"{task} {size}: {m.text[:200]}"))
                 page.on("pageerror", lambda e: problems.append(f"{task} {size}: {e}"))
                 page.on("request", lambda r: r.url.startswith(url) or r.url.startswith(("blob:", "data:")) or problems.append(f"outside request {r.url}"))

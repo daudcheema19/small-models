@@ -16,7 +16,7 @@ def contours():
             q = r * (1 + 0.10 * math.sin(3 * t + k / 3) + 0.06 * math.sin(5 * t - k / 2))
             pts.append(f"{410 + q * math.cos(t):.0f} {410 + 0.86 * q * math.sin(t):.0f}")
         out.append(f'<path d="M{" L".join(pts)}Z"/>')
-    return '<svg class="contours" viewBox="0 0 820 820" aria-hidden="true">' + "".join(out) + "</svg>"
+    return '<div class="backdrop"><svg class="contours" viewBox="0 0 820 820" aria-hidden="true">' + "".join(out) + "</svg></div>"
 
 
 def main():
