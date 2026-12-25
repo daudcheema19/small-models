@@ -1,35 +1,35 @@
 {
- "name": "",
+ "name": "headline-smol135-hard/q4",
  "task": "headline",
  "bytes": 87204912,
- "sha256": "6c9d1a6c85a8e08104268275dbc5e376d183e7d97c976caa17ee67f971b4512c",
- "temperature": 1.0,
+ "sha256": "8e819a6be5f2f1809b55fdc9a4f8873b3831caed2785f80af0b6ca9081af4626",
+ "temperature": 1.1,
  "max_len": 64,
  "parts": [
   {
    "file": "part00.bin",
    "bytes": 20000000,
-   "sha256": "1c7a2fdfa21a5e61b7f973a4b8cc795d506a0009ed450da54b601eab076e6914"
+   "sha256": "535922a39023da894fad4fa3a80c668329df65443a1b12b219c5fd8040a59662"
   },
   {
    "file": "part01.bin",
    "bytes": 20000000,
-   "sha256": "a3cd955a96c3eb785d6e622eb0bc98f00cdefd08383480c198fa69d62bc21d7e"
+   "sha256": "364a94bea73dce3bbdcbbc57e796f58f43ecb83790ab62b54e302cfe56bf1049"
   },
   {
    "file": "part02.bin",
    "bytes": 20000000,
-   "sha256": "b130ecc3a8d56764a38acefac047ff0ebdf6b4e448f7040be0635815170f5986"
+   "sha256": "e7c93c0be5e53961690e656e474acdc9171524a697c3368f85f896ce7b48b533"
   },
   {
    "file": "part03.bin",
    "bytes": 20000000,
-   "sha256": "8085fa21d3dba50784d683e9c3910227c95b7daa53455e42f3fba86734e2dab5"
+   "sha256": "0862d6885665b5097f0c17676bdbc7331c74da9b3e114b5ccbec40386d3c434f"
   },
   {
    "file": "part04.bin",
    "bytes": 7204912,
-   "sha256": "c50b9dc0835e9a03ce2f1b9734a8a0c0b053b4b9a88a889b5645c4737fbbd6f1"
+   "sha256": "bdea5e81c0f2176738ae6468f7bb8be8b26c820541ef2e0525873530445e2cae"
   }
  ]
 }
