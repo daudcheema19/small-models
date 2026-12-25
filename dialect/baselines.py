@@ -1,5 +1,5 @@
 """Bag-of-words baselines and checks for topic leaks. Run: uv run python -m dialect.baselines
-Writes dialect/results/baselines.json. Three processes; settings are chosen on validation."""
+Writes dialect/results/baselines.json. One process at a time; settings are chosen on validation."""
 import json
 import os
 
@@ -16,22 +16,24 @@ from sklearn.linear_model import LogisticRegression
 from common.score import accuracy, bootstrap, ece, log_loss, macro_f1
 from dialect.common import COUNTRIES, REGION
 
+VOCAB_SAMPLE = 20_000
 BESSTIE3 = ["UK", "AU", "IN"]
 # Grammar words, common verbs and spelling endings: little topic, so a cleaner (but weaker) view of dialect.
 FUNCTION = r"(?i)\b(?:the|a|an|and|or|but|if|of|to|in|on|at|by|for|from|with|as|is|are|was|were|be|been|being|am|do|does|did|done|have|has|had|having|will|would|shall|should|can|could|may|might|must|not|no|nor|n't|this|that|these|those|it|its|he|she|they|we|you|i|me|us|them|him|her|my|our|your|their|his|who|whom|which|what|when|where|why|how|there|here|than|then|so|such|very|too|also|just|only|even|still|yet|already|whilst|while|amongst|among|towards|toward|upon|into|onto|out|up|down|off|over|under|again|more|most|much|many|few|less|least|own|same|each|every|all|any|some|both|either|neither|about|around|before|after|since|until|till|per|via|got|gotten|get|gets|getting|\w+(?:our|ours|oured|or|ors|ored|ise|ised|ising|isation|ize|ized|izing|ization|yse|ysed|yze|yzed|tre|ter|ence|ense|ogue|og|elled|eled|elling|eling|mme|ment|lt|ed))\b|[,;:!?.()'\"-]"
 
 
-def read(name):
-    return pd.read_json(f"data/dialect/{name}.jsonl", lines=True, dtype={"id": str, "shard": str})
+def read(name, cols=None):
+    parts = pd.read_json(f"data/dialect/{name}.jsonl", lines=True, dtype={"id": str, "shard": str}, chunksize=5000)
+    return pd.concat([p[cols] if cols else p for p in parts], ignore_index=True)
 
 
 def features(kind):
     if kind == "function":
         return [TfidfVectorizer(token_pattern=FUNCTION, ngram_range=(1, 1), min_df=5, sublinear_tf=True)]
-    w = TfidfVectorizer(ngram_range=(1, 2), min_df=5, sublinear_tf=True, max_features=150_000, dtype=np.float32, token_pattern=r"(?u)\[?\b\w+(?:['’]\w+)?\b\]?")
+    w = TfidfVectorizer(ngram_range=(1, 2), min_df=3, sublinear_tf=True, max_features=150_000, dtype=np.float32, token_pattern=r"(?u)\[?\b\w+(?:['’]\w+)?\b\]?")
     if kind == "words":
         return [w]
-    return [w, TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4), min_df=30, sublinear_tf=True, max_features=100_000, dtype=np.float32)]
+    return [w, TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4), min_df=10, sublinear_tf=True, max_features=60_000, dtype=np.float32)]
 
 
 def region(P, classes):
@@ -43,9 +45,11 @@ def region(P, classes):
 
 def one(job):
     name, col, kind, Cs = job
-    train, val = read("train"), read("val")
+    train, val = read("train", ["country", col]), read("val")
     vs = features(kind)
-    X = hstack([v.fit_transform(train[col]) for v in vs]).tocsr()
+    # Counting every word pair in all passages takes several GB, so the vocabulary and weights come from a sample.
+    sample = train[col].sample(VOCAB_SAMPLE, random_state=0)
+    X = hstack([v.fit(sample).transform(train[col]) for v in vs], dtype=np.float32).tocsr()
     f = lambda d: hstack([v.transform(d[col]) for v in vs]).tocsr()
     V = f(val)
     models = [LogisticRegression(C=C, max_iter=150, class_weight="balanced").fit(X, train.country) for C in Cs]
@@ -83,7 +87,7 @@ def main():
     # C=1 was also tried for words+chars: 0.390 on validation against 0.398 for C=3.
     jobs = [("words+chars, masked", "text", "words+chars", [3]), ("words, masked", "text", "words", [0.3, 1]),
             ("words, not masked", "raw", "words", [5]), ("grammar and spelling only, masked", "text", "function", [1])]
-    with ProcessPoolExecutor(3) as ex:
+    with ProcessPoolExecutor(1, max_tasks_per_child=1) as ex:  # one at a time to stay under 3 GB
         res = dict(ex.map(one, jobs))
     res["majority"] = {"accuracy_8way": 1 / len(COUNTRIES), "accuracy_3way": 1 / 3, "note": "the test sets are balanced"}
     Path("dialect/results").mkdir(exist_ok=True)

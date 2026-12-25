@@ -50,7 +50,7 @@ def fetch(shard):
                         .append_column("kind", pa.array(k)).append_column("label_from", pa.array(src)))
     t = pa.concat_tables(keep)
     part = out.with_suffix(".part")
-    pq.write_table(t, part, compression="zstd")
+    pq.write_table(t, part, compression="zstd", row_group_size=2000)  # small blocks keep later reads small
     part.rename(out)
     tmp.unlink()
     return f"{shard}: kept {len(t)} {pc.value_counts(t.column('country')).to_pylist()}"

@@ -1,0 +1,50 @@
+{
+ "headline": {
+  "variants": {
+   "zero": {
+    "pilot_calls": 5,
+    "cost_per_call": 0.0064344,
+    "tokens_per_call": 800.8,
+    "median_seconds": 1.45
+   },
+   "few": {
+    "pilot_calls": 5,
+    "cost_per_call": 0.005603066666666667,
+    "tokens_per_call": 2122.3333333333335,
+    "median_seconds": 1.49
+   }
+  },
+  "calls": 2655,
+  "usd_list_price": 15.13,
+  "million_tokens": 5.2
+ },
+ "dialect": {
+  "variants": {
+   "zero": {
+    "pilot_calls": 5,
+    "cost_per_call": 0.0081472,
+    "tokens_per_call": 1013.4,
+    "median_seconds": 1.44
+   },
+   "few": {
+    "pilot_calls": 5,
+    "cost_per_call": 0.006746266666666667,
+    "tokens_per_call": 3039.3333333333335,
+    "median_seconds": 1.53
+   }
+  },
+  "calls": 5200,
+  "usd_list_price": 35.5,
+  "million_tokens": 15.2
+ },
+ "total": {
+  "calls": 7855,
+  "usd_list_price": 50.63,
+  "million_tokens": 20.4,
+  "hours_with_2_at_a_time": 1.7
+ },
+ "training_tokens_per_epoch": {
+  "headline": 2219504,
+  "dialect": 8448327
+ }
+}

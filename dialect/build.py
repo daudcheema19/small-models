@@ -8,6 +8,7 @@ import re
 import zlib
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
 from pathlib import Path
 
 import numpy as np
@@ -31,12 +32,15 @@ def index():
     tc, tk = table.country.to_dict(), table.kind.to_dict()
     parts = []
     for f in sorted(Path("data/fineweb").glob("*.parquet")):
-        d = pd.read_parquet(f, columns=["id", "url"])
+        d = pq.read_table(f, columns=["id", "url"], use_threads=False).to_pandas()
         d["shard"], d["row"] = f.stem, range(len(d))
         d["site"] = d.url.map(site_of)
         lab = {s: label(s, tc.get(s), tk.get(s)) for s in d.site.unique() if s}
         d["lab"] = d.site.map(lab)
-        parts.append(d.dropna(subset=["lab"]).drop(columns="url"))
+        d = d.dropna(subset=["lab"]).drop(columns="url")
+        # At most 12 pages a site are ever used, so the rest can go before the shards are joined.
+        d["order"] = [stable_hash("page", i) for i in d.id]
+        parts.append(d.sort_values("order").groupby("site").head(max(PAGES.values())))
     d = pd.concat(parts, ignore_index=True)
     d["country"], d["kind"] = d.lab.str[0], d.lab.str[1]
     # huffingtonpost.ca, .in and .co.uk: one name in several countries is a multinational or a coincidence.
@@ -46,7 +50,6 @@ def index():
             seen[name_of(s)].add(c)
     multi = {n for n, c in seen.items() if len(c) > 1}
     d = d[~d.site.map(name_of).isin(multi)]
-    d["order"] = [stable_hash("page", i) for i in d.id]
     d = d.sort_values("order")
     d = d[d.groupby("site").cumcount() < d.kind.map(PAGES)]
     keep = set()
@@ -85,7 +88,8 @@ def extract(job):
     pa.set_cpu_count(1)
     f = pq.ParquetFile(f"data/fineweb/{shard}.parquet")
     rows, out, base = sorted(rows), [], 0
-    for b in f.iter_batches(2000, columns=["id", "text"]):
+    for g in range(f.num_row_groups):
+        b = f.read_row_group(g, columns=["id", "text"], use_threads=False)
         take = [r - base for r in rows if base <= r < base + len(b)] if rows and rows[0] < base + len(b) else []
         rows = rows[len(take):]
         if take:
@@ -144,7 +148,7 @@ def main():
     idx, multi = index()
     print("pages chosen", len(idx), flush=True)
     jobs = [(s, g.row.tolist()) for s, g in idx.groupby("shard")]
-    with ProcessPoolExecutor(3) as ex:
+    with ProcessPoolExecutor(2, mp_context=get_context("spawn")) as ex:  # fresh, small processes
         rows = [r for part in ex.map(extract, jobs) for r in part]
     d = pd.DataFrame(rows, columns=["id", "raw", "text"]).merge(idx, on="id").sort_values("id").reset_index(drop=True)
     good = len(d)
