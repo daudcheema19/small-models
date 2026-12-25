@@ -23,6 +23,9 @@ def _site(host):
         return ""
     if len(parts) >= 3 and parts[-1] in CCTLD and parts[-2] in SECOND:
         return ".".join(parts[-3:])
+    # Canadian provinces: town.on.ca
+    if len(parts) >= 3 and parts[-1] == "ca" and re.fullmatch(r"ab|bc|gc|mb|nb|nf|nl|ns|nt|nu|on|pe|qc|sk|yk", parts[-2]):
+        return ".".join(parts[-3:])
     # US localities: www.ci.austin.tx.us
     if len(parts) >= 4 and parts[-1] == "us" and re.fullmatch(r"[a-z]{2}", parts[-2]):
         return ".".join(parts[-4:])
@@ -40,6 +43,24 @@ def site_of(url):
 def name_of(site):
     """The part before the suffix: example.co.uk -> example"""
     return site.split(".")[0]
+
+
+GENERIC = set("com org net info biz edu gov coop museum tv fm news blog online site".split())
+
+
+def label(site, table_country, table_kind):
+    """(country, kind) or None. Outside the US only the country domain counts: Wikidata often gives a .com site
+    the country of a branch office. News outlets are the exception, because a newspaper's country is reliable."""
+    if name_of(site) in SHARED_HOSTS or site.count(".") == 0:
+        return None
+    by_tld = tld_country(site)
+    if by_tld:
+        return None if table_country and table_country != by_tld else (by_tld, "news" if table_kind == "news" else "web")
+    if site.rsplit(".", 1)[-1] not in GENERIC or not table_country:
+        return None
+    if table_kind == "news":
+        return table_country, "news"
+    return ("US", "web") if table_country == "US" else None
 
 
 def tld_country(site):
