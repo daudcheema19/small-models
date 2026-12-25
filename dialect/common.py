@@ -6,6 +6,8 @@ from urllib.parse import urlsplit
 COUNTRIES = ["US", "UK", "CA", "AU", "NZ", "IE", "IN", "ZA"]
 NAMES = {"US": "United States", "UK": "United Kingdom", "CA": "Canada", "AU": "Australia", "NZ": "New Zealand",
          "IE": "Ireland", "IN": "India", "ZA": "South Africa"}
+REGION = {"US": "North America", "CA": "North America", "UK": "Britain and Ireland", "IE": "Britain and Ireland",
+          "AU": "Australia and New Zealand", "NZ": "Australia and New Zealand", "IN": "India", "ZA": "South Africa"}
 CCTLD = {"us": "US", "uk": "UK", "ca": "CA", "au": "AU", "nz": "NZ", "ie": "IE", "in": "IN", "za": "ZA"}
 SECOND = set("co com org net edu gov ac govt gen id asn sch nhs ltd plc me school geek maori kiwi iwi cri mil law web nom "
              "police mod firm ind res nic k12".split())

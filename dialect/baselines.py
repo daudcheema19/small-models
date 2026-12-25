@@ -14,7 +14,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 
 from common.score import accuracy, bootstrap, ece, log_loss, macro_f1
-from dialect.common import COUNTRIES
+from dialect.common import COUNTRIES, REGION
 
 BESSTIE3 = ["UK", "AU", "IN"]
 # Grammar words, common verbs and spelling endings: little topic, so a cleaner (but weaker) view of dialect.
@@ -32,6 +32,13 @@ def features(kind):
     if kind == "words":
         return [w]
     return [w, TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4), min_df=30, sublinear_tf=True, max_features=100_000, dtype=np.float32)]
+
+
+def region(P, classes):
+    """Most likely region after adding up its countries' probabilities."""
+    names = sorted(set(REGION.values()))
+    R = np.stack([P[:, [REGION[c] == r for c in classes]].sum(1) for r in names], 1)
+    return np.array(names)[R.argmax(1)]
 
 
 def one(job):
@@ -63,7 +70,8 @@ def one(job):
             yi = np.array([idx[c] for c in y])
             top2 = np.argsort(-P, 1)[:, :2]
             out[s] |= {"macro_f1": bootstrap(macro_f1, y, pred, groups=g), "log_loss": round(log_loss(yi, P), 4),
-                       "ece": round(ece(yi, P), 4), "top2": round(float((top2 == yi[:, None]).any(1).mean()), 4),
+                       "ece": round(ece(yi, P), 4), "region_accuracy": bootstrap(accuracy, [REGION[c] for c in y], region(P, m.classes_), groups=g),
+                       "top2": round(float((top2 == yi[:, None]).any(1).mean()), 4),
                        "recall": {c: round(float((pred[y == c] == c).mean()), 3) for c in COUNTRIES}}
     names = np.concatenate([v.get_feature_names_out() for v in vs])
     n = len(vs[0].vocabulary_)
@@ -72,7 +80,8 @@ def one(job):
 
 
 def main():
-    jobs = [("words+chars, masked", "text", "words+chars", [3]), ("words, masked", "text", "words", [1, 5]),
+    # C=1 was also tried for words+chars: 0.390 on validation against 0.398 for C=3.
+    jobs = [("words+chars, masked", "text", "words+chars", [3]), ("words, masked", "text", "words", [0.3, 1]),
             ("words, not masked", "raw", "words", [5]), ("grammar and spelling only, masked", "text", "function", [1])]
     with ProcessPoolExecutor(3) as ex:
         res = dict(ex.map(one, jobs))
@@ -81,7 +90,7 @@ def main():
     Path("dialect/results/baselines.json").write_text(json.dumps(res, indent=1, ensure_ascii=False) + "\n")
     for k, v in res.items():
         if "test" in v:
-            print(k, v["val_accuracy"], {s: v[s]["accuracy"] for s in ["test", "news", "besstie"]}, "3way", v["besstie"]["accuracy_3way"], v["test"]["ece"], v["test"]["top2"])
+            print(k, v["val_accuracy"], {s: v[s]["accuracy"] for s in ["test", "news", "besstie"]}, "3way", v["besstie"]["accuracy_3way"], v["test"]["ece"], v["test"]["top2"], "region", v["test"]["region_accuracy"])
     for c, t in res["words, masked"]["top_features"].items():
         print(c, ", ".join(t[:28]))
     print(res["words, masked"]["test"]["recall"], res["words, masked"]["besstie"])

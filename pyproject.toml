@@ -16,7 +16,10 @@ dependencies = [
 
 [dependency-groups]
 train = ["torch", "transformers", "peft"]
-dev = ["pytest"]
+dev = [
+    "mini-racer>=0.14.1",
+    "pytest",
+]
 
 [tool.uv.sources]
 torch = { index = "pytorch-cpu" }
