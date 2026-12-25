@@ -76,3 +76,18 @@ def test_swapping_headlines_flips_the_answer(tiny):
 
 def test_gpu_is_off_by_default():
     assert os.environ["CUDA_VISIBLE_DEVICES"] == "" and train.parse(["dialect", "--model", "x", "--out", "y"]).device == "cpu"
+
+
+def test_split_batches_give_the_same_gradients(tiny, tmp_path):
+    for name, limit in [("a", 0), ("b", 60)]:
+        train.main(args("headline", tiny, tmp_path / name, 5, "--dropout", "0", "--max-tokens", str(limit)))
+    a, b = (torch.load(tmp_path / x / "checkpoint.pt", weights_only=False)["lora"] for x in "ab")
+    assert all(torch.allclose(a[k], b[k], atol=1e-5) for k in a)
+
+
+def test_split_batch_respects_the_limit():
+    import numpy as np
+    n = np.random.default_rng(0).integers(10, 200, 100)
+    idx = np.arange(5, 60)
+    parts = train.split_batch(idx, n, 400)
+    assert sorted(np.concatenate(parts)) == list(idx) and all(len(p) * n[p].max() <= 400 for p in parts) and len(parts) > 5

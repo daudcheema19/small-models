@@ -33,7 +33,7 @@ def go(task, name, model, extra, a, *more):
     if not done.exists():
         print(f"=== {time.strftime('%F %T')} {out.name}", flush=True)
         argv = [task, "--model", model, "--revision", REV[model], "--out", str(out), "--epochs", str(EPOCHS[task]), "--eval-every", "300",
-                "--save-every", "200", *extra, *more] + (["--allow-gpu"] if a.allow_gpu else [])
+                "--save-every", "200", "--max-tokens", "4000", *extra, *more] + (["--allow-gpu"] if a.allow_gpu else [])
         code = T.main(argv)
         gc.collect()
         T.torch.cuda.empty_cache()

@@ -73,6 +73,18 @@ def scores(model, tok, batch, args):
     return s[0::2, 0] - s[1::2, 0] if args.task == "headline" else s
 
 
+def split_batch(idx, lengths, limit):
+    """Parts of a batch whose padded size stays under `limit` tokens, longest texts first. One part if limit is 0."""
+    if not limit:
+        return [idx]
+    idx, parts = idx[np.argsort(-lengths[idx], kind="stable")], []
+    while len(idx):
+        n = max(1, int(limit // max(1, lengths[idx[0]])))
+        parts.append(idx[:n])
+        idx = idx[n:]
+    return parts
+
+
 def loss_fn(task, s, y, smooth):
     return F.binary_cross_entropy_with_logits(s, y) if task == "headline" else F.cross_entropy(s, y, label_smoothing=smooth)
 
@@ -132,6 +144,7 @@ def parse(argv=None):
     ap.add_argument("--rank", type=int, default=16)
     ap.add_argument("--dropout", type=float, default=0.05)
     ap.add_argument("--max-len", type=int, default=0, help="tokens; 0: 64 for headlines, 256 for passages")
+    ap.add_argument("--max-tokens", type=int, default=0, help="split batches above this many tokens, to save memory; 0: never")
     ap.add_argument("--soft-targets", action="store_true", help="headline: train on the chance that A is truly better")
     ap.add_argument("--smooth", type=float, default=0.05, help="dialect: label smoothing, because labels are noisy")
     ap.add_argument("--save-every", type=int, default=200)
@@ -153,6 +166,8 @@ def main(argv=None):
     args = parse(argv)
     install_stop()
     torch.set_num_threads(args.threads)
+    if args.device == "cuda":
+        torch.cuda.reset_peak_memory_stats()
     torch.manual_seed(args.seed)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -177,6 +192,12 @@ def main(argv=None):
     if args.limit_val:
         vitems, vy = vitems[:args.limit_val], vy[:args.limit_val]
     lengths = np.array([sum(len(t) for t in x) for x in items])
+    # Tokens an item takes in a padded batch: its longest text times its number of texts.
+    sizes = None
+    if args.max_tokens:
+        n = np.array([min(args.max_len, len(e)) for e in tok([t for x in items for t in x])["input_ids"]])
+        n = n.reshape(len(items), -1)
+        sizes = n.max(1) * n.shape[1]
     per_epoch = math.ceil(len(items) / args.batch)
     total = args.steps or int(per_epoch * args.epochs)
     warm = max(1, total // 20)
@@ -208,9 +229,12 @@ def main(argv=None):
             plan = batches(lengths, args.batch, args.seed, epoch)
         idx = plan[pos]
         t1 = time.time()
-        loss = loss_fn(args.task, scores(model, tok, [items[i] for i in idx], args), y[idx].to(args.device), args.smooth)
         opt.zero_grad(set_to_none=True)
-        loss.backward()
+        loss = 0.0
+        for part in split_batch(idx, sizes, args.max_tokens):  # gradients add up to those of the whole batch
+            share = loss_fn(args.task, scores(model, tok, [items[i] for i in part], args), y[part].to(args.device), args.smooth) * (len(part) / len(idx))
+            share.backward()
+            loss = loss + share.detach()
         torch.nn.utils.clip_grad_norm_(params, 1.0)
         opt.step(), sched.step()
         step += 1

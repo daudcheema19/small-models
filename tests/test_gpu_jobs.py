@@ -12,8 +12,17 @@ from tests.test_train import tiny  # noqa: F401
 
 def test_full_plan_stops_and_carries_on(tiny, tmp_path, monkeypatch):  # noqa: F811
     for k, v in {"QWEN": tiny, "S360": tiny, "S135": tiny, "REV": {tiny: "main"}, "RUNS": tmp_path,
-                 "EPOCHS": {"headline": 0.005, "dialect": 0.004}, "SETS": {"headline": ["test"], "dialect": ["news"]}}.items():
+                 "EPOCHS": {"headline": 0.4, "dialect": 0.4}, "SETS": {"headline": ["test"], "dialect": ["news"]}}.items():
         monkeypatch.setattr(G, k, v)
+    load, small = T.load, {}
+
+    def load_some(task, split, soft=False):  # the driver is tested here, not the data
+        if (task, split, soft) not in small:
+            small[task, split, soft] = load(task, split, soft)
+        d, items, y = small[task, split, soft]
+        return (d, items, y) if split in ("test", "news") else (d[:800], items[:800], y[:800])
+
+    monkeypatch.setattr(T, "load", load_some)
     a, real, calls = argparse.Namespace(allow_gpu=False), T.main, []
 
     def main(argv):
