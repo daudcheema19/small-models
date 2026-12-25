@@ -98,6 +98,24 @@ def val_metrics(task, p, y):
     return {"accuracy": float((p.argmax(1) == y).mean()), "log_loss": float(-np.log(np.clip(p[np.arange(len(y)), y], 1e-9, 1)).mean())}
 
 
+STOP = []  # filled by SIGTERM or SIGINT, for this run and any that would follow in the same process
+
+
+def install_stop():
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, lambda *_: STOP.append(1))
+
+
+def batches(lengths, size, seed, epoch):
+    """Batches of similar length in random order; the same for the same seed and epoch."""
+    rng = np.random.default_rng([seed, epoch])
+    order = rng.permutation(len(lengths))
+    pool = size * 50
+    order = np.concatenate([c[np.argsort(lengths[c], kind="stable")] for c in (order[i:i + pool] for i in range(0, len(order), pool))])
+    parts = [order[i:i + size] for i in range(0, len(order), size)]
+    return [parts[i] for i in rng.permutation(len(parts))]
+
+
 def parse(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("task", choices=["headline", "dialect"])
@@ -120,15 +138,17 @@ def parse(argv=None):
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--threads", type=int, default=3)
     ap.add_argument("--predict", nargs="*", default=[], help="sets to write predictions for at the end, e.g. val test")
-    ap.add_argument("--allow-gpu", action="store_true")
+    ap.add_argument("--allow-gpu", action="store_true", help="only inside `gpu train`")
     a = ap.parse_args(argv)
     a.max_len = a.max_len or (64 if a.task == "headline" else 256)
-    a.device = "cuda" if a.allow_gpu and torch.cuda.is_available() else "cpu"
+    assert not a.allow_gpu or torch.cuda.is_available(), "--allow-gpu given but CUDA does not work"
+    a.device = "cuda" if a.allow_gpu else "cpu"
     return a
 
 
 def main(argv=None):
     args = parse(argv)
+    install_stop()
     torch.set_num_threads(args.threads)
     torch.manual_seed(args.seed)
     out = Path(args.out)
@@ -153,6 +173,7 @@ def main(argv=None):
         items, y = items[:args.limit_train], y[:args.limit_train]
     if args.limit_val:
         vitems, vy = vitems[:args.limit_val], vy[:args.limit_val]
+    lengths = np.array([sum(len(t) for t in x) for x in items])
     per_epoch = math.ceil(len(items) / args.batch)
     total = args.steps or int(per_epoch * args.epochs)
     warm = max(1, total // 20)
@@ -176,34 +197,42 @@ def main(argv=None):
                     "opt": opt.state_dict(), "sched": sched.state_dict(), "rng": torch.get_rng_state()}, part)
         part.replace(ckpt)
 
-    stop = []
-    for sig in (signal.SIGTERM, signal.SIGINT):
-        signal.signal(sig, lambda *_: stop.append(1))
-
-    t0, first = time.time(), step
+    t0, first, train_seconds = time.time(), step, 0.0
     model.train()
-    while step < total and not stop:
+    while step < total and not STOP:
         epoch, pos = divmod(step, per_epoch)
         if step == first or pos == 0:
-            order = np.random.default_rng(args.seed + epoch).permutation(len(items))
-        idx = order[pos * args.batch:(pos + 1) * args.batch]
+            plan = batches(lengths, args.batch, args.seed, epoch)
+        idx = plan[pos]
+        t1 = time.time()
         loss = loss_fn(args.task, scores(model, tok, [items[i] for i in idx], args), y[idx].to(args.device), args.smooth)
         opt.zero_grad(set_to_none=True)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(params, 1.0)
         opt.step(), sched.step()
         step += 1
-        if step % max(1, min(10, args.eval_every)) == 0:
-            print(f"step {step}/{total} loss {loss.item():.4f} {(time.time() - t0) / (step - first):.2f} s/step", flush=True)
+        if step == first + 1 and args.device == "cuda":
+            torch.cuda.synchronize()
+        train_seconds += time.time() - t1
+        if step % max(1, min(50, args.eval_every)) == 0:
+            print(f"step {step}/{total} loss {loss.item():.4f} {(time.time() - t0) / (step - first):.3f} s/step", flush=True)
         if step % args.eval_every == 0 or step == total:
             log.append({"step": step, "train_loss": round(loss.item(), 4), **val_metrics(args.task, predict(model, tok, vitems, args), vy)})
             print("val", json.dumps(log[-1]), flush=True)
+            if log[-1]["log_loss"] <= min(e["log_loss"] for e in log):
+                part = out / "best.part"
+                torch.save({"step": step, "lora": get_peft_model_state_dict(model.backbone), "head": model.head.state_dict()}, part)
+                part.replace(out / "best.pt")
         if step % args.save_every == 0 or step == total:
             save()
-    if stop:
+    if STOP and step < total:
         save()
         print(f"stopped at step {step}, checkpoint saved", flush=True)
         return 1
+    if args.predict:
+        c = torch.load(out / "best.pt", map_location=args.device)
+        set_peft_model_state_dict(model.backbone, c["lora"])
+        model.head.load_state_dict(c["head"])
     for name in args.predict:
         d, it, _ = load(args.task, name)
         P = predict(model, tok, it, args)
@@ -211,7 +240,8 @@ def main(argv=None):
             for i, p in zip(d.id, P):
                 f.write(json.dumps({"id": i, "p": np.round(p, 5).tolist()}) + "\n")
     peak = torch.cuda.max_memory_allocated() / 2**30 if args.device == "cuda" else None
-    (out / "summary.json").write_text(json.dumps({"args": vars(args), "steps": step, "seconds_this_run": round(time.time() - t0, 1),
+    (out / "summary.json").write_text(json.dumps({"args": vars(args), "steps": step, "best": min(log, key=lambda e: e["log_loss"]), "seconds_this_run": round(time.time() - t0, 1),
+                                                  "seconds_per_step": round(train_seconds / max(1, step - first), 4),
                                                   "peak_gpu_gb": peak, "log": log}, indent=1) + "\n")
     return 0
 
