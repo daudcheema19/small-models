@@ -11,7 +11,7 @@ tried on 20 validation examples. See [WRITEUP.md](WRITEUP.md) for numbers so far
 
 ## Run it
 
-Needs [uv](https://docs.astral.sh/uv/) and about 6 GB of disk (13 GB while FineWeb files are being filtered). No GPU.
+Needs [uv](https://docs.astral.sh/uv/) and about 4 GB of disk (about 10 GB while FineWeb files are being filtered). No GPU.
 
 ```
 uv sync --all-groups
