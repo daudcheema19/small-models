@@ -1,4 +1,9 @@
-# GPU plan (needs Daud's approval; nothing here has been run)
+# GPU plan
+
+**Approved and running since 2026-12-25.** The gatekeeper now has a `gpu train` mode. Measured (`results/speed.json`): the largest job
+(Qwen3-0.6B, dialect) takes 0.45 s per step and 10.6 GB, and the full plan about 11.9 hours. The memory estimate below was too low:
+the first dialect run ran out of GPU memory, so large batches are now split into parts of at most 4,000 tokens. The rest of this
+file is the plan as it was before the measurements.
 
 ## What would run
 

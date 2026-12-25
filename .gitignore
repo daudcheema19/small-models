@@ -6,3 +6,4 @@ logs/
 *.log
 .pytest_cache/
 .venv-export/
+demo/*/model/*.bin

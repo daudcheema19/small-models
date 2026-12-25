@@ -32,11 +32,16 @@ def work(task, split, variant, effort, a, n=None):
         have = len(out.read_text().splitlines()) if out.exists() else 0
         if have >= len(items):
             break
+        if a.max_new is not None and a.max_new <= 0:
+            sys.exit("PAUSED: enough for this usage window")
         if spent() > a.max_usd:
             sys.exit(f"STOPPED: ${spent():.2f} spent, above the ${a.max_usd} guard")
         t = time.time()
         try:
-            run(items, system, out, effort, a.workers, a.block)
+            n_new = a.block if a.max_new is None else min(a.block, a.max_new)
+            run(items, system, out, effort, a.workers, n_new)
+            if a.max_new is not None:
+                a.max_new -= n_new
         except UsageLimit as e:
             sys.exit(f"STOPPED at a limit: {e}")
         print(f"{time.strftime('%H:%M')} {out.name} {len(out.read_text().splitlines())}/{len(items)} block {time.time() - t:.0f}s total ${spent():.2f}", flush=True)
@@ -54,6 +59,7 @@ def main():
     ap.add_argument("--block", type=int, default=250)
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--max-usd", type=float, default=60)
+    ap.add_argument("--max-new", type=int, help="stop after this many new calls")
     a = ap.parse_args()
     path = Path("results/opus-tuning.json")
     if a.stage == "tune":

@@ -1,0 +1,35 @@
+{
+ "name": "",
+ "task": "dialect",
+ "bytes": 87221307,
+ "sha256": "7042b2241bd80bb901fec410ebe20ca604eece7bd60f32bd8595f0995ce9dfb9",
+ "temperature": 1.0,
+ "max_len": 256,
+ "parts": [
+  {
+   "file": "part00.bin",
+   "bytes": 20000000,
+   "sha256": "00363f823ee786b443fee8746da48cf72870cd63cb033a769e847992b705f5e9"
+  },
+  {
+   "file": "part01.bin",
+   "bytes": 20000000,
+   "sha256": "11e5dfc360a37aadc58a5b16d03177c2821436d1816a399a0d4901fa1312d05d"
+  },
+  {
+   "file": "part02.bin",
+   "bytes": 20000000,
+   "sha256": "9e552751d21a2d0850f7c97d682d8d294d6e144db41c7f1630481f89eb658388"
+  },
+  {
+   "file": "part03.bin",
+   "bytes": 20000000,
+   "sha256": "c35c9a319c3ef55c6bb7f4c31f6aa71e57b18b3468161bdcd9726d938e4927b5"
+  },
+  {
+   "file": "part04.bin",
+   "bytes": 7221307,
+   "sha256": "4bca8470fb53c877e36f446edfd3a0c3e36461bb5cc8f150c4827f339cc85ba5"
+  }
+ ]
+}

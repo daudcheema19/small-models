@@ -1,0 +1,75 @@
+{
+ "headline Qwen/Qwen3-0.6B-Base": {
+  "seconds_per_step": 0.2834,
+  "peak_gpu_gb": 7.04,
+  "minutes_per_full_run": 19.0,
+  "planned_runs": 5,
+  "val_after_120_steps": {
+   "step": 120,
+   "train_loss": 0.701,
+   "accuracy": 0.5846666666666667,
+   "log_loss": 0.6613781723400897
+  }
+ },
+ "headline HuggingFaceTB/SmolLM2-360M": {
+  "seconds_per_step": 0.264,
+  "peak_gpu_gb": 5.51,
+  "minutes_per_full_run": 17.8,
+  "planned_runs": 3,
+  "val_after_120_steps": {
+   "step": 120,
+   "train_loss": 0.6954,
+   "accuracy": 0.5413333333333333,
+   "log_loss": 0.6906495836234412
+  }
+ },
+ "headline HuggingFaceTB/SmolLM2-135M": {
+  "seconds_per_step": 0.2474,
+  "peak_gpu_gb": 3.03,
+  "minutes_per_full_run": 16.7,
+  "planned_runs": 1,
+  "val_after_120_steps": {
+   "step": 120,
+   "train_loss": 0.6906,
+   "accuracy": 0.526,
+   "log_loss": 0.6919944480890257
+  }
+ },
+ "dialect Qwen/Qwen3-0.6B-Base": {
+  "seconds_per_step": 0.4543,
+  "peak_gpu_gb": 10.57,
+  "minutes_per_full_run": 57.4,
+  "planned_runs": 5,
+  "val_after_120_steps": {
+   "step": 120,
+   "train_loss": 1.9844,
+   "accuracy": 0.32666666666666666,
+   "log_loss": 1.707946277806381
+  }
+ },
+ "dialect HuggingFaceTB/SmolLM2-360M": {
+  "seconds_per_step": 0.5228,
+  "peak_gpu_gb": 7.68,
+  "minutes_per_full_run": 65.9,
+  "planned_runs": 3,
+  "val_after_120_steps": {
+   "step": 120,
+   "train_loss": 1.9922,
+   "accuracy": 0.25583333333333336,
+   "log_loss": 1.9937756071092645
+  }
+ },
+ "dialect HuggingFaceTB/SmolLM2-135M": {
+  "seconds_per_step": 0.4846,
+  "peak_gpu_gb": 4.24,
+  "minutes_per_full_run": 61.2,
+  "planned_runs": 1,
+  "val_after_120_steps": {
+   "step": 120,
+   "train_loss": 2.0625,
+   "accuracy": 0.20083333333333334,
+   "log_loss": 2.0359746519885182
+  }
+ },
+ "full_plan_hours": 11.85
+}
