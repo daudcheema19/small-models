@@ -119,11 +119,13 @@ Share of each country's passages guessed right, new websites:
 | Words and letter groups | 54% | 35% | 33% | 25% | 28% | 26% | 56% | 29% |
 
 On new websites SmolLM2-360M has the right country in its top two 65% of the time, and the right one of five wider regions 59.7% (57.6-61.9) of the time.
+
+The same training with other random seeds, new websites: Qwen3-0.6B 43.0%, 43.5%, 44.9%; SmolLM2-360M 45.5%, 45.1%, 45.4%.
 <!-- end -->
 
 - All three small models beat counting words on every test, and still get more than half of the websites wrong.
 - Ireland is the weak spot: the best small model finds 15% of Irish passages, fewer than counting words does. India and the US are the easy ones.
-- The 360M model scored higher than the larger Qwen3-0.6B on all three tests. They differ in training data as well as size, so this doesn't show that smaller is better.
+- The 360M model scored higher than the larger Qwen3-0.6B on all three tests, and on new websites with every seed. They differ in training data as well as size, so this doesn't show that smaller is better.
 - A larger LoRA rank (64 instead of 16) and a higher learning rate (3e-4 instead of 1e-4) gave worse validation log loss.
 
 ## How Opus was run
