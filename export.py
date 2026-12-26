@@ -60,6 +60,7 @@ def main():
         q.process()
         q.model.save_model_to_file(str(out / f"q{bits}.onnx"), use_external_data_format=False)
     print({f.name: f"{f.stat().st_size / 1e6:.0f} MB" for f in sorted(out.glob("*.onnx"))})
+    (out / "fp32.onnx").unlink()  # large, and quick to make again
 
 
 if __name__ == "__main__":

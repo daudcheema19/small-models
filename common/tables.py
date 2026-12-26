@@ -31,8 +31,49 @@ def dialect():
         f"{t['ece'] * 100:.0f} points on average, so percentages in the demo will need calibrating.")
 
 
+SHOWN = [("qwen", "Qwen3-0.6B"), ("smol360", "SmolLM2-360M"), ("smol135", "SmolLM2-135M")]
+
+
+def final():
+    return json.loads(Path("results/final.json").read_text())
+
+
+def chosen(task, res):
+    """{size: run name} for the setting chosen on validation, without the repeat seeds."""
+    small = [n for n in res[task]["validation"] if n.startswith(f"{task}-smol360-") and "seed" not in n]
+    setting = small[0].split("smol360-")[1] if small else None
+    return {k: f"{task}-{k}-{setting}" for k, _ in SHOWN if f"{task}-{k}-{setting}" in res[task]["validation"]}
+
+
+def headline_final():
+    res = final()
+    t, best = res["headline"]["test"], chosen("headline", res)
+    base = json.loads(Path("headline/results/baselines.json").read_text())
+    cols = ["all", "p<0.05", "p>=0.05"]
+    top = base["ceiling"]["by_group_given_outcomes"]
+    row = lambda n, a: f"| {n} | " + " | ".join(f(a[c]) for c in cols) + " |"
+    out = ["| | All 2,055 pairs | p < 0.05 (573) | p >= 0.05 (1,482) |", "|---|---|---|---|"]
+    out += [row(n, t[best[k]]["accuracy"]) for k, n in SHOWN if k in best]
+    q = f"{best['smol135']}/q4"
+    if q in t:
+        out.append(row("SmolLM2-135M shrunk to 87 MB (the demo)", t[q]["accuracy"]))
+    out += [row("Claude Opus 5.6", t["opus"]["accuracy"]), row("Bag of words", base["bag_of_words_logreg"]),
+            "| Estimated limit | " + " | ".join(f"{top[c] * 100:.1f}%" for c in cols) + " |"]
+    d = lambda a: f"{a['value'] * 100:+.1f} points ({a['lo'] * 100:+.1f} to {a['hi'] * 100:+.1f})"
+    out += ["", "Accuracy minus that of Opus on the same pairs:", "", "| | All pairs | p < 0.05 |", "|---|---|---|"]
+    out += [f"| {n} | {d(t['minus_opus'][best[k]])} | {d(t['minus_opus_p<0.05'][best[k]])} |" for k, n in SHOWN if k in best]
+    seeds = {k: [v["accuracy"]["all"]["value"] * 100 for r, v in t.items() if (r == best[k] or r.startswith(best[k] + "-seed")) and "/" not in r] for k in best}
+    many = [f"{n} {', '.join(f'{x:.1f}%' for x in seeds[k])}" for k, n in SHOWN if len(seeds.get(k, [])) > 1]
+    o = t["opus"]
+    return "\n".join(out) + (f"\n\nThe same training with other random seeds, all pairs: {'; '.join(many)}." if many else "") + (
+        f"\n\nOpus cost ${o['usd_per_1000']:.2f} per 1,000 pairs at list prices and took {o['median_seconds_with_cli']:.1f} s per pair (median), which includes "
+        f"starting the command-line tool; the API part was {o['median_api_seconds']:.1f} s.")
+
+
 def fill(text):
-    for name, fn in [("headline", headline), ("dialect", dialect)]:
+    for name, fn in [("headline", headline), ("dialect", dialect), ("headline-final", headline_final)]:
+        if f"<!-- {name} -->" not in text:
+            continue
         text = re.sub(rf"<!-- {name} -->.*?<!-- end -->", lambda _: f"<!-- {name} -->\n{fn()}\n<!-- end -->", text, flags=re.S)
     return text
 

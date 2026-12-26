@@ -33,6 +33,42 @@ Always answering A gets 50.7%.
 
 "Bag of words" is logistic regression on the difference in words and letter groups.
 
+**Fine-tuned models against Opus.** Each model gives a headline one score, and the higher score wins, so the order of the two never
+matters. Settings were chosen on validation; the rules are in [MODEL_CHOICE.md](MODEL_CHOICE.md).
+
+<!-- headline-final -->
+| | All 2,055 pairs | p < 0.05 (573) | p >= 0.05 (1,482) |
+|---|---|---|---|
+| Qwen3-0.6B | 63.5% (61.5-65.6) | 76.3% (72.6-79.8) | 58.6% (56.0-61.1) |
+| SmolLM2-360M | 64.5% (62.2-66.5) | 77.8% (74.4-81.2) | 59.4% (56.8-61.9) |
+| SmolLM2-135M | 63.8% (61.8-65.8) | 74.5% (71.0-78.0) | 59.7% (57.1-62.2) |
+| SmolLM2-135M shrunk to 87 MB (the demo) | 64.3% (62.2-66.4) | 74.0% (70.2-77.7) | 60.6% (58.0-63.2) |
+| Claude Opus 5.6 | 61.3% (59.2-63.4) | 70.2% (66.1-74.0) | 57.8% (55.4-60.5) |
+| Bag of words | 60.2% (58.1-62.4) | 68.1% (64.0-71.9) | 57.1% (54.6-59.5) |
+| Estimated limit | 77.8% | 96.5% | 70.5% |
+
+Accuracy minus that of Opus on the same pairs:
+
+| | All pairs | p < 0.05 |
+|---|---|---|
+| Qwen3-0.6B | +2.3 points (-0.3 to +4.9) | +6.1 points (+1.2 to +10.8) |
+| SmolLM2-360M | +3.3 points (+0.5 to +5.8) | +7.7 points (+3.0 to +12.0) |
+| SmolLM2-135M | +2.5 points (-0.1 to +5.1) | +4.4 points (-0.2 to +9.2) |
+
+The same training with other random seeds, all pairs: Qwen3-0.6B 63.5%, 63.8%; SmolLM2-360M 64.5%, 65.3%.
+
+Opus cost $6.42 per 1,000 pairs at list prices and took 1.9 s per pair (median), which includes starting the command-line tool; the API part was 0.9 s.
+<!-- end -->
+
+- All three small models score above Opus. Over all pairs the lead is small, and for some of the models it could be chance. On pairs
+  with a clear winner it is larger.
+- This is a narrow win. The small models saw 55,422 pairs from this very site; Opus got a description of the task. Giving Opus 16 examples, or more
+  effort, did not help on validation (118 and 116 of 200, against 121 with neither).
+- Opus may have seen Upworthy headlines, or this public archive, in its training. That could only help it here.
+- Size hardly matters: the 135M model is about as good as one four times larger. Even the best are far from the estimated limit. The headline alone
+  may not hold enough, or the limit may be set too high.
+- What didn't help: training on the chance that a headline is truly better, instead of on the recorded winner, gave no better validation log loss.
+
 ## Dialect
 
 **Task.** Guess the country (US, UK, Canada, Australia, New Zealand, Ireland, India, South Africa) from 40 or more words. The label is
