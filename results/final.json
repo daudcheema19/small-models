@@ -1122,6 +1122,39 @@
     "log_loss": 1.4301,
     "ece": 0.056,
     "top2": 0.6535
+   },
+   "dialect-smol360-lr1/q4": {
+    "accuracy": {
+     "value": 0.441,
+     "lo": 0.419,
+     "hi": 0.461,
+     "n": 2000
+    },
+    "macro_f1": {
+     "value": 0.4182,
+     "lo": 0.3971,
+     "hi": 0.437,
+     "n": 2000
+    },
+    "recall": {
+     "US": 0.812,
+     "UK": 0.404,
+     "CA": 0.472,
+     "AU": 0.24,
+     "NZ": 0.292,
+     "IE": 0.136,
+     "IN": 0.788,
+     "ZA": 0.384
+    },
+    "region_accuracy": {
+     "value": 0.579,
+     "lo": 0.5575,
+     "hi": 0.6,
+     "n": 2000
+    },
+    "log_loss": 1.4877,
+    "ece": 0.0456,
+    "top2": 0.6315
    }
   },
   "news": {
@@ -1289,6 +1322,39 @@
     "log_loss": 1.3745,
     "ece": 0.06,
     "top2": 0.67
+   },
+   "dialect-smol360-lr1/q4": {
+    "accuracy": {
+     "value": 0.4537,
+     "lo": 0.4143,
+     "hi": 0.4943,
+     "n": 800
+    },
+    "macro_f1": {
+     "value": 0.435,
+     "lo": 0.3941,
+     "hi": 0.4705,
+     "n": 800
+    },
+    "recall": {
+     "US": 0.87,
+     "UK": 0.37,
+     "CA": 0.3,
+     "AU": 0.25,
+     "NZ": 0.32,
+     "IE": 0.21,
+     "IN": 0.76,
+     "ZA": 0.55
+    },
+    "region_accuracy": {
+     "value": 0.6038,
+     "lo": 0.5677,
+     "hi": 0.6428,
+     "n": 800
+    },
+    "log_loss": 1.5009,
+    "ece": 0.0662,
+    "top2": 0.645
    }
   },
   "besstie": {
@@ -1376,9 +1442,29 @@
      "hi": 0.675,
      "n": 1800
     }
+   },
+   "dialect-smol360-lr1/q4": {
+    "accuracy": {
+     "value": 0.3633,
+     "lo": 0.3411,
+     "hi": 0.3861,
+     "n": 1800
+    },
+    "log_loss": 1.7173,
+    "ece": 0.1229,
+    "top2": 0.4989,
+    "accuracy_3way": {
+     "value": 0.6344,
+     "lo": 0.6117,
+     "hi": 0.6567,
+     "n": 1800
+    }
    }
   },
-  "temperature": {}
+  "temperature": {
+   "dialect-smol135-lr1/q4": 1.05,
+   "dialect-smol360-lr1/q4": 1.0
+  }
  },
  "missing": [
   "opus dialect test: 1250/2000",
