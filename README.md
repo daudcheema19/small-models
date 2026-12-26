@@ -64,3 +64,8 @@ The demos are plain files with no server. The model files (`demo/*/model/*.bin`)
 | `export.py`, `shrink_eval.py` | 4-bit version for the browser, and its accuracy |
 | `demo/` | the two pages, the tokenizer and model runner in JavaScript, and the browser check |
 | `tests/` | metrics, masking (Python against the browser version), no overlap between splits, stop and resume |
+
+## Licence
+
+The code is under the [MIT License](LICENSE). The data and the models it builds on keep their own licences, listed in [DATA.md](DATA.md) and
+[MODEL_CHOICE.md](MODEL_CHOICE.md).
