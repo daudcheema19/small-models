@@ -1,9 +1,11 @@
 """Scores for every finished model and for Opus on the frozen test sets. Run: .venv/bin/python evaluate.py
-Reads runs/gpu/*/predictions-*.jsonl, runs/gpu/*/onnx/*-<set>.jsonl and runs/opus/*. Writes results/final.json.
+First copies new predictions and Opus answers from runs/ (not in git) to results/runs/ and results/opus/, then scores those copies,
+so the scores can be reproduced from the repo alone. Writes results/final.json.
 Works while runs are unfinished: what is missing is listed under "missing"."""
 import hashlib
 import importlib
 import json
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -36,6 +38,20 @@ def gold(task, split):
 
 def lines(path):
     return [json.loads(l) for l in Path(path).read_text().splitlines()]
+
+
+def collect():
+    """Copy what the scores need out of runs/. Speed tests and stand-in models are left out."""
+    for r in Path("runs/gpu").glob("*"):
+        if "speed" in r.name or not (r / "summary.json").exists():
+            continue
+        for f in [r / "summary.json", *r.glob("predictions-*.jsonl"), *r.glob("onnx/q?-*.jsonl")]:
+            to = Path("results/runs") / f.relative_to("runs/gpu")
+            to.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(f, to)
+    Path("results/opus").mkdir(exist_ok=True)
+    for f in Path("runs/opus").glob("*.jsonl"):
+        shutil.copyfile(f, Path("results/opus") / f.name)
 
 
 def score(task, split, d, pred, P=None):
@@ -73,11 +89,12 @@ def temperature(task, rows, d):
 
 def main():
     check_frozen()
+    collect()
     res, missing = {}, []
     tuning = json.loads(Path("results/opus-tuning.json").read_text())
     for task, sets in SETS.items():
         mod, c = importlib.import_module(f"{task}.opus"), tuning[task]["chosen"]
-        runs = [r for r in sorted(Path("runs/gpu").glob(f"{task}-*")) if "speed" not in r.name and (r / "summary.json").exists()]
+        runs = [r for r in sorted(Path("results/runs").glob(f"{task}-*")) if (r / "summary.json").exists()]
         res[task] = {"validation": {r.name: json.loads((r / "summary.json").read_text())["best"] for r in runs}}
         for split in sets:
             d = gold(task, split)
@@ -90,7 +107,7 @@ def main():
                 P = np.array([got[i] for i in d.id])
                 pred = np.where(P > 0.5, "A", "B") if task == "headline" else np.array(COUNTRIES)[P.argmax(1)]
                 preds[name], out[name] = pred, score(task, split, d, pred, P)
-            o = Path(f"runs/opus/{task}-{split}-{c['variant']}-{c['effort']}.jsonl")
+            o = Path(f"results/opus/{task}-{split}-{c['variant']}-{c['effort']}.jsonl")
             rows = lines(o) if o.exists() else []
             got = {x["id"]: x for x in rows}
             if len(got) < len(d):
