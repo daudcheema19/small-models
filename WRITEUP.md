@@ -1,6 +1,7 @@
-# Write-up (phase 1: data and baselines)
+# Write-up
 
-No model has been trained yet. Intervals are 95% bootstrap intervals.
+Intervals are 95% bootstrap intervals; for dialect they are resampled by website, since passages from one site are alike. The tables come
+from `python -m common.tables`, which reads the committed result files.
 
 ## Headlines
 
@@ -55,7 +56,7 @@ Accuracy minus that of Opus on the same pairs:
 | SmolLM2-360M | +3.3 points (+0.5 to +5.8) | +7.7 points (+3.0 to +12.0) |
 | SmolLM2-135M | +2.5 points (-0.1 to +5.1) | +4.4 points (-0.2 to +9.2) |
 
-The same training with other random seeds, all pairs: Qwen3-0.6B 63.5%, 63.8%; SmolLM2-360M 64.5%, 65.3%.
+The same training with other random seeds, all pairs: Qwen3-0.6B 63.5%, 63.8%, 64.8%; SmolLM2-360M 64.5%, 65.3%, 64.5%.
 
 Opus cost $6.42 per 1,000 pairs at list prices and took 1.9 s per pair (median), which includes starting the command-line tool; the API part was 0.9 s.
 <!-- end -->
@@ -97,16 +98,47 @@ On new websites, the first baseline has the right country in its top two 55% of 
 - The score on BESSTIE is lower than on websites. Short informal posts are what visitors will type, so expect the demo to be worse
   than the headline number.
 
-## Opus
+**Fine-tuned models.** A classifier on top of each model picks one of the eight countries. BESSTIE has only three of them, but here every
+model still chooses from all eight.
 
-Only a pilot: 20 validation examples (5 for each task, with and without examples in the prompt), through the Claude Code CLI with
-`claude-opus-5-6`, low effort, no tools and no settings. All 20 answers were in the right format. Five examples per prompt say nothing
-about accuracy, so none is reported. The median call took about 1.5 seconds including the CLI's start-up and cost about
-$0.006-0.008 at list prices.
+<!-- dialect-final -->
+| | New websites (2,000) | News sites (800) | BESSTIE (1,800) |
+|---|---|---|---|
+| Qwen3-0.6B | 43.0% (40.8-45.1) | 45.9% (42.0-49.9) | 36.2% (34.0-38.4) |
+| SmolLM2-360M | 45.5% (43.4-47.5) | 48.6% (44.6-52.8) | 39.1% (36.8-41.4) |
+| SmolLM2-135M | 40.6% (38.5-42.6) | 41.6% (38.0-45.4) | 35.9% (33.8-38.2) |
+| Words and letter groups | 35.8% (33.7-37.9) | 35.9% (32.2-39.7) | 27.2% (25.2-29.2) |
+| Chance | 12.5% | 12.5% | 12.5% |
+
+Share of each country's passages guessed right, new websites:
+
+| | US | UK | CA | AU | NZ | IE | IN | ZA |
+|---|---|---|---|---|---|---|---|---|
+| SmolLM2-360M | 74% | 48% | 52% | 31% | 29% | 15% | 77% | 37% |
+| Words and letter groups | 54% | 35% | 33% | 25% | 28% | 26% | 56% | 29% |
+
+On new websites SmolLM2-360M has the right country in its top two 65% of the time, and the right one of five wider regions 59.7% (57.6-61.9) of the time.
+<!-- end -->
+
+- All three small models beat counting words on every test, and still get more than half of the websites wrong.
+- Ireland is the weak spot: the best small model finds 15% of Irish passages, fewer than counting words does. India and the US are the easy ones.
+- The 360M model scored higher than the larger Qwen3-0.6B on all three tests. They differ in training data as well as size, so this doesn't show that smaller is better.
+- A larger LoRA rank (64 instead of 16) and a higher learning rate (3e-4 instead of 1e-4) gave worse validation log loss.
+
+## How Opus was run
+
+Through the Claude Code command-line tool with `claude-opus-5-6`, no tools and no settings, one item per call. On 200 validation items per task
+I compared three prompts and kept the best: no examples with low effort for headlines (121 right; with 16 examples 118, and 116 at high effort),
+and examples with high effort for dialect (145 right, the same as low effort with examples; 144 without examples). Differences this small are
+noise, so a better prompt may exist. Costs are worked out from list prices. No model was trained on Opus's answers.
 
 ## What went wrong
 
 - The first country labels were poor: endings like `com.ng` were counted as one website, and Wikidata gave `.com` sites the country of
   a branch office (drugs.com as New Zealand). Now only the country domain counts outside the US, except for news outlets.
 - `blogspot.co.uk` is not a British blog: Google sent readers of any blog to their own country's address. Blog hosts are left out.
-- The Opus pilot covers only low effort. More effort may score better and would cost more; validation should decide.
+- My GPU memory estimate for the 0.6B model was 6-9 GB. The first dialect run ran out at 16 GB. Large batches are now split, and the peak is 10.6 GB.
+- The Transformers library fetched optional GPU code that needs a C compiler this PC doesn't have, so runs failed until that was switched off.
+- Two test trainings at once used about 7 GB of RAM, over the 3 GB limit set for this project.
+- The Opus run hit the subscription's usage limit near the end of the headline test. It stopped, kept its answers and went on later in smaller blocks.
+- The browser's tokenizer first disagreed with Python on digits. A test now compares the two.
