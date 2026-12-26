@@ -67,5 +67,5 @@ The demos are plain files with no server. The model files (`demo/*/model/*.bin`)
 
 ## Licence
 
-The code is under the [MIT License](LICENSE). The data and the models it builds on keep their own licences, listed in [DATA.md](DATA.md) and
-[MODEL_CHOICE.md](MODEL_CHOICE.md).
+The code is under the [MIT License](LICENSE). The data keeps its own licences, listed in [DATA.md](DATA.md).
+The base models, SmolLM2 and Qwen3-0.6B, are under Apache 2.0.
