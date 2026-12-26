@@ -1,6 +1,6 @@
 """The Opus comparison, in blocks. Run: uv run python -m common.opus_run tune|test
 
-tune: three prompts on the same 200 validation items per task. Rule, fixed before any of it ran: use the prompt with the
+tune: three prompts on the same 200 validation pairs. Rule, fixed before any of it ran: use the prompt with the
       best validation accuracy; on a tie, the cheaper one.
 test: the chosen prompt on the frozen test sets.
 Stops at a usage limit or above --max-usd (list prices, everything so far). The same command carries on."""
@@ -15,8 +15,7 @@ from common.opus import UsageLimit, run
 
 VARIANTS = [("zero", "low"), ("few", "low"), ("few", "high")]
 TUNE_N = 200
-TESTS = {"headline": ["test"], "dialect": ["test", "news", "besstie"]}
-GOLD = {"headline": "label", "dialect": "country"}
+TESTS = {"headline": ["test"]}
 RUNS = Path("runs/opus")
 
 
@@ -48,8 +47,8 @@ def work(task, split, variant, effort, a, n=None):
     got = {r["id"]: r for r in map(json.loads, out.read_text().splitlines())}
     rows = [got[i] for i in d.id]
     pred = [mod.parse(r["answer"]) for r in rows]
-    return {"variant": variant, "effort": effort, "n": len(rows), "correct": sum(p == y for p, y in zip(pred, d[GOLD[task]])),
-            "unusable": sum(p not in set(d[GOLD[task]]) for p in pred), "usd_per_call": sum(r["cost_usd"] for r in rows) / len(rows),
+    return {"variant": variant, "effort": effort, "n": len(rows), "correct": sum(p == y for p, y in zip(pred, d.label)),
+            "unusable": sum(p not in ("A", "B") for p in pred), "usd_per_call": sum(r["cost_usd"] for r in rows) / len(rows),
             "median_seconds": sorted(r["seconds"] for r in rows)[len(rows) // 2]}
 
 

@@ -11,7 +11,7 @@ fi
 for try in $(seq 36); do   # refused while Boreal is busy or protected: wait 10 minutes, for up to 6 hours
   until gpu status | grep -q '"mode": "boreal"'; do sleep 30; done
   if gpu train 480 sm-train2 -- "$PWD/.venv/bin/python" "$PWD/gpu_jobs.py" train --allow-gpu | tee logs/gpu-second.txt | grep -q '"granted": true'; then
-    echo "$(date -Is) second GPU lease started to finish the dialect runs" >> $status; exit
+    echo "$(date -Is) second GPU lease started to finish the runs" >> $status; exit
   fi
   sleep 600
 done

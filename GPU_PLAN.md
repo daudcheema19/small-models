@@ -1,16 +1,14 @@
 # GPU plan
 
-**Approved and running since 2026-12-25.** The gatekeeper now has a `gpu train` mode. Measured (`results/speed.json`): the largest job
-(Qwen3-0.6B, dialect) takes 0.45 s per step and 10.6 GB, and the full plan about 11.9 hours. The memory estimate below was too low:
-the first dialect run ran out of GPU memory, so large batches are now split into parts of at most 4,000 tokens. The rest of this
-file is the plan as it was before the measurements.
+**Done: all runs finished on 2026-12-25.** The gatekeeper now has a `gpu train` mode. Measured (`results/speed.json`): the largest job
+(Qwen3-0.6B) takes 0.28 s per step and 7.0 GB, and the full plan about 2.8 hours. The rest of this file is the plan from before the
+measurements, cut down to the headline runs.
 
 ## What would run
 
 | | Tokens per epoch (measured) | Planned |
 |---|---|---|
 | Headlines | 2.2 million (55,422 pairs) | 3 epochs per run |
-| Dialect | 8.4 million (72,241 passages) | 3 epochs per run |
 
 Models, all Apache 2.0, plain transformers that export to ONNX:
 
@@ -30,9 +28,9 @@ Estimates, not measurements. The first 10 minutes on the GPU would be a speed an
 - **GPU memory:** 6-9 GB for the 0.6B model in bf16 with LoRA rank 16, batch 32, up to 256 tokens. That does not fit beside Boreal
   or a chat model, so Boreal has to be offline.
 - **Speed:** I assume 7,000 tokens/s for the 0.6B model, about a third of the card's rated bf16 speed.
-- **One run, 0.6B:** dialect about 1 hour, headlines about 16 minutes. SmolLM2-360M takes about 60% of that, 135M about 25%.
-- **All of it:** for each task, 3 settings on the 0.6B, 2 on the 360M, 1 on the 135M, and 2 repeats of the best with other seeds: about
-  9 hours. A minimum version (one run per model and task) is about 2.5 hours.
+- **One run, 0.6B:** about 16 minutes. SmolLM2-360M takes about 60% of that, 135M about 25%.
+- **All of it:** 3 settings on the 0.6B, 2 on the 360M, 1 on the 135M, and 2 repeats of the best with other seeds: about
+  2 hours.
 - **RAM:** about 4 GB of WSL's 26 GB. **Disk:** under 5 GB with models and checkpoints.
 
 It does not have to be one block. Training saves a checkpoint every 200 steps and when told to stop, and the same command
@@ -65,10 +63,10 @@ watcher that stops training as soon as `/gpu/status` leaves `video`. This is wea
 training, so nothing checks that the card is empty before Boreal starts, and a video request from someone else would collide. How
 much memory idle ComfyUI holds is not known. I would use it only for the 10-minute speed test, if at all.
 
-**Not on this PC:** a rented GPU for about 9 hours. No risk to Boreal, but it needs an account and money, and uploads the training data.
+**Not on this PC:** a rented GPU for about 2 hours. No risk to Boreal, but it needs an account and money, and uploads the training data.
 
 ## Decisions for Daud
 
 1. Which way to take the GPU (suggested: the `train` mode).
-2. When Boreal may be offline and for how long: about 9 hours in total, in blocks of any length, or about 2.5 for the minimum version.
+2. When Boreal may be offline and for how long: about 2 hours in total, in blocks of any length.
 3. The full Opus run (see STATUS and `results/estimate.json`).

@@ -7,13 +7,13 @@ import pandas as pd
 
 from common.opus import cost
 
-TUNE = {"headline": 300, "dialect": 300}  # as estimated before the run; it was then split into three prompts of 200
-FULL = {"headline": {"test": 2055}, "dialect": {"test": 2000, "news": 800, "besstie": 1800}}
+TUNE = {"headline": 300}  # as estimated before the run; it was then split into three prompts of 200
+FULL = {"headline": {"test": 2055}}
 
 
 def main():
     out, calls, usd, tokens = {}, 0, 0.0, 0
-    for task in ["headline", "dialect"]:
+    for task in TUNE:
         per = {}
         for v in ["zero", "few"]:
             rows = [json.loads(l) for l in open(f"results/opus-pilot/{task}-val-{v}-low.jsonl")]
@@ -34,9 +34,8 @@ def main():
         from transformers import AutoTokenizer
         t = AutoTokenizer.from_pretrained("HuggingFaceTB/SmolLM2-135M")
         h = pd.read_json("data/headline/train.jsonl", lines=True)
-        d = pd.read_json("data/dialect/train.jsonl", lines=True)
         n = lambda s: sum(len(x) for x in t(s.tolist())["input_ids"])
-        out["training_tokens_per_epoch"] = {"headline": n(h.a) + n(h.b), "dialect": n(d.text)}
+        out["training_tokens_per_epoch"] = {"headline": n(h.a) + n(h.b)}
     Path("results/estimate.json").write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps(out, indent=1))
 

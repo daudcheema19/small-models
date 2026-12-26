@@ -12,7 +12,7 @@ from tests.test_train import tiny  # noqa: F401
 
 def test_full_plan_stops_and_carries_on(tiny, tmp_path, monkeypatch):  # noqa: F811
     for k, v in {"QWEN": tiny, "S360": tiny, "S135": tiny, "REV": {tiny: "main"}, "RUNS": tmp_path,
-                 "EPOCHS": {"headline": 0.4, "dialect": 0.4}, "SETS": {"headline": ["test"], "dialect": ["news"]}}.items():
+                 "EPOCHS": {"headline": 0.4}, "SETS": {"headline": ["test"]}}.items():
         monkeypatch.setattr(G, k, v)
     load, small = T.load, {}
 
@@ -20,7 +20,7 @@ def test_full_plan_stops_and_carries_on(tiny, tmp_path, monkeypatch):  # noqa: F
         if (task, split, soft) not in small:
             small[task, split, soft] = load(task, split, soft)
         d, items, y = small[task, split, soft]
-        return (d, items, y) if split in ("test", "news") else (d[:800], items[:800], y[:800])
+        return (d, items, y) if split == "test" else (d[:800], items[:800], y[:800])
 
     monkeypatch.setattr(T, "load", load_some)
     a, real, calls = argparse.Namespace(allow_gpu=False), T.main, []
@@ -37,10 +37,10 @@ def test_full_plan_stops_and_carries_on(tiny, tmp_path, monkeypatch):  # noqa: F
     assert len(calls) == 3 and len(list(tmp_path.glob("*/summary.json"))) == 2
     T.STOP.clear()
     G.full(a)
-    assert len(list(tmp_path.glob("*/summary.json"))) == 2 * 9
-    assert len(calls) == 3 + 16
-    p = [json.loads(l)["p"] for l in open(next(tmp_path.glob("dialect-*/predictions-news.jsonl")))]
-    assert len(p) == 800 and np.allclose(np.sum(p, 1), 1, atol=1e-3)
+    assert len(list(tmp_path.glob("*/summary.json"))) == 9
+    assert len(calls) == 3 + 7
+    p = [json.loads(l)["p"] for l in open(next(tmp_path.glob("headline-*/predictions-test.jsonl")))]
+    assert len(p) == 2055 and all(0 <= x <= 1 for x in p)
 
 
 def test_batches_cover_everything_once_and_are_repeatable():

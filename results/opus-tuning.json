@@ -38,45 +38,5 @@
    "usd_per_call": 0.0064166,
    "median_seconds": 1.51
   }
- },
- "dialect": {
-  "tried": [
-   {
-    "variant": "zero",
-    "effort": "low",
-    "n": 200,
-    "correct": 144,
-    "unusable": 0,
-    "usd_per_call": 0.00805714,
-    "median_seconds": 1.59
-   },
-   {
-    "variant": "few",
-    "effort": "low",
-    "n": 200,
-    "correct": 145,
-    "unusable": 0,
-    "usd_per_call": 0.0067978000000000005,
-    "median_seconds": 1.72
-   },
-   {
-    "variant": "few",
-    "effort": "high",
-    "n": 200,
-    "correct": 145,
-    "unusable": 0,
-    "usd_per_call": 0.0044582300000000005,
-    "median_seconds": 2.24
-   }
-  ],
-  "chosen": {
-   "variant": "few",
-   "effort": "high",
-   "n": 200,
-   "correct": 145,
-   "unusable": 0,
-   "usd_per_call": 0.0044582300000000005,
-   "median_seconds": 2.24
-  }
  }
 }

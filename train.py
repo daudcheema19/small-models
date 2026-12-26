@@ -1,8 +1,7 @@
-"""LoRA fine-tuning for both tasks. CPU by default; the GPU needs --allow-gpu.
+"""LoRA fine-tuning. CPU by default; the GPU needs --allow-gpu.
 
 headline: the model gives each headline one score, and P(A wins) = sigmoid(score A - score B). Swapping the two
           headlines always flips the answer, and a page can score any number of headlines.
-dialect:  the model gives one score per country.
 
 A checkpoint is written every --save-every steps and on SIGTERM or SIGINT; the same command carries on from it.
 Example: uv run --group train python train.py headline --model HuggingFaceTB/SmolLM2-135M --steps 20 --out runs/smoke"""
@@ -27,8 +26,6 @@ import torch
 import torch.nn.functional as F
 from peft import LoraConfig, get_peft_model, get_peft_model_state_dict, set_peft_model_state_dict
 from transformers import AutoModel, AutoTokenizer
-
-COUNTRIES = ["US", "UK", "CA", "AU", "NZ", "IE", "IN", "ZA"]
 
 
 class Scorer(torch.nn.Module):
@@ -58,19 +55,17 @@ def soft_target(d):
 def load(task, split, soft=False):
     path = {"headline": "headline/frozen/test.jsonl"}.get(task) if split == "test" else None
     d = pd.read_json(path or f"data/{task}/{split}.jsonl", lines=True, dtype={"id": str, "test": str, "shard": str})
-    if task == "headline":
-        y = soft_target(d) if soft else (d.label == "A").astype(float).to_numpy()
-        return d, list(zip(d.a, d.b)), torch.tensor(np.asarray(y), dtype=torch.float32)
-    return d, [(t,) for t in d.text], torch.tensor([COUNTRIES.index(c) for c in d.country])
+    y = soft_target(d) if soft else (d.label == "A").astype(float).to_numpy()
+    return d, list(zip(d.a, d.b)), torch.tensor(np.asarray(y), dtype=torch.float32)
 
 
 def scores(model, tok, batch, args):
-    """headline: score A - score B, shape (n,). dialect: scores, shape (n, 8)."""
+    """Score A - score B, shape (n,)."""
     flat = [t for item in batch for t in item]
     enc = tok(flat, padding=True, truncation=True, max_length=args.max_len, return_tensors="pt").to(args.device)
     with torch.autocast(args.device, dtype=torch.bfloat16, enabled=args.device == "cuda"):
         s = model(enc.input_ids, enc.attention_mask)
-    return s[0::2, 0] - s[1::2, 0] if args.task == "headline" else s
+    return s[0::2, 0] - s[1::2, 0]
 
 
 def split_batch(idx, lengths, limit):
@@ -85,32 +80,26 @@ def split_batch(idx, lengths, limit):
     return parts
 
 
-def loss_fn(task, s, y, smooth):
-    return F.binary_cross_entropy_with_logits(s, y) if task == "headline" else F.cross_entropy(s, y, label_smoothing=smooth)
-
-
 @torch.no_grad()
 def predict(model, tok, items, args):
-    """Class probabilities; for headline, the chance that A wins."""
+    """The chance that A wins."""
     model.eval()
     order = np.argsort([len(x[0]) for x in items], kind="stable")
     out = [None] * len(items)
     for i in range(0, len(items), args.batch * 2):
         idx = order[i:i + args.batch * 2]
         s = scores(model, tok, [items[j] for j in idx], args).float()
-        p = torch.sigmoid(s) if args.task == "headline" else torch.softmax(s, -1)
+        p = torch.sigmoid(s)
         for j, v in zip(idx, p.cpu().tolist()):
             out[j] = v
     model.train()
     return np.array(out)
 
 
-def val_metrics(task, p, y):
+def val_metrics(p, y):
     y = y.numpy()
-    if task == "headline":
-        q = np.clip(p, 1e-6, 1 - 1e-6)
-        return {"accuracy": float(((p > 0.5) == (y > 0.5)).mean()), "log_loss": float(-(y * np.log(q) + (1 - y) * np.log(1 - q)).mean())}
-    return {"accuracy": float((p.argmax(1) == y).mean()), "log_loss": float(-np.log(np.clip(p[np.arange(len(y)), y], 1e-9, 1)).mean())}
+    q = np.clip(p, 1e-6, 1 - 1e-6)
+    return {"accuracy": float(((p > 0.5) == (y > 0.5)).mean()), "log_loss": float(-(y * np.log(q) + (1 - y) * np.log(1 - q)).mean())}
 
 
 STOP = []  # filled by SIGTERM or SIGINT, for this run and any that would follow in the same process
@@ -133,7 +122,7 @@ def batches(lengths, size, seed, epoch):
 
 def parse(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("task", choices=["headline", "dialect"])
+    ap.add_argument("task", choices=["headline"])
     ap.add_argument("--model", required=True)
     ap.add_argument("--revision", default=None)
     ap.add_argument("--out", required=True)
@@ -143,10 +132,9 @@ def parse(argv=None):
     ap.add_argument("--lr", type=float, default=2e-4)
     ap.add_argument("--rank", type=int, default=16)
     ap.add_argument("--dropout", type=float, default=0.05)
-    ap.add_argument("--max-len", type=int, default=0, help="tokens; 0: 64 for headlines, 256 for passages")
+    ap.add_argument("--max-len", type=int, default=64, help="tokens")
     ap.add_argument("--max-tokens", type=int, default=0, help="split batches above this many tokens, to save memory; 0: never")
-    ap.add_argument("--soft-targets", action="store_true", help="headline: train on the chance that A is truly better")
-    ap.add_argument("--smooth", type=float, default=0.05, help="dialect: label smoothing, because labels are noisy")
+    ap.add_argument("--soft-targets", action="store_true", help="train on the chance that A is truly better")
     ap.add_argument("--save-every", type=int, default=200)
     ap.add_argument("--eval-every", type=int, default=200)
     ap.add_argument("--limit-train", type=int, default=0)
@@ -156,7 +144,6 @@ def parse(argv=None):
     ap.add_argument("--predict", nargs="*", default=[], help="sets to write predictions for at the end, e.g. val test")
     ap.add_argument("--allow-gpu", action="store_true", help="only inside `gpu train`")
     a = ap.parse_args(argv)
-    a.max_len = a.max_len or (64 if a.task == "headline" else 256)
     assert not a.allow_gpu or torch.cuda.is_available(), "--allow-gpu given but CUDA does not work"
     a.device = "cuda" if a.allow_gpu else "cpu"
     return a
@@ -178,7 +165,7 @@ def main(argv=None):
     base = AutoModel.from_pretrained(args.model, revision=args.revision, dtype=dtype)
     base.config.use_cache = False
     lora = LoraConfig(r=args.rank, lora_alpha=2 * args.rank, lora_dropout=args.dropout, target_modules="all-linear")
-    model = Scorer(get_peft_model(base, lora), 1 if args.task == "headline" else len(COUNTRIES)).to(args.device)
+    model = Scorer(get_peft_model(base, lora), 1).to(args.device)
     for p in model.parameters():
         if p.requires_grad:
             p.data = p.data.float()
@@ -232,7 +219,7 @@ def main(argv=None):
         opt.zero_grad(set_to_none=True)
         loss = 0.0
         for part in split_batch(idx, sizes, args.max_tokens):  # gradients add up to those of the whole batch
-            share = loss_fn(args.task, scores(model, tok, [items[i] for i in part], args), y[part].to(args.device), args.smooth) * (len(part) / len(idx))
+            share = F.binary_cross_entropy_with_logits(scores(model, tok, [items[i] for i in part], args), y[part].to(args.device)) * (len(part) / len(idx))
             share.backward()
             loss = loss + share.detach()
         torch.nn.utils.clip_grad_norm_(params, 1.0)
@@ -244,7 +231,7 @@ def main(argv=None):
         if step % max(1, min(50, args.eval_every)) == 0:
             print(f"step {step}/{total} loss {loss.item():.4f} {(time.time() - t0) / (step - first):.3f} s/step", flush=True)
         if step % args.eval_every == 0 or step == total:
-            log.append({"step": step, "train_loss": round(loss.item(), 4), **val_metrics(args.task, predict(model, tok, vitems, args), vy)})
+            log.append({"step": step, "train_loss": round(loss.item(), 4), **val_metrics(predict(model, tok, vitems, args), vy)})
             print("val", json.dumps(log[-1]), flush=True)
             if log[-1]["log_loss"] <= min(e["log_loss"] for e in log):
                 part = out / "best.part"

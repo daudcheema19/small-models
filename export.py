@@ -30,7 +30,7 @@ def merged(run):
     a = json.loads((run / "summary.json").read_text())["args"]
     base = AutoModel.from_pretrained(a["model"], revision=a["revision"], dtype=torch.float32, attn_implementation="eager")
     m = T.Scorer(get_peft_model(base, LoraConfig(r=a["rank"], lora_alpha=2 * a["rank"], target_modules="all-linear")),
-                 1 if a["task"] == "headline" else len(T.COUNTRIES))
+                 1)
     c = torch.load(run / ("best.pt" if (run / "best.pt").exists() else "checkpoint.pt"), map_location="cpu", weights_only=False)
     set_peft_model_state_dict(m.backbone, {k: v.float() for k, v in c["lora"].items()})
     m.head.load_state_dict(c["head"])

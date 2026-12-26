@@ -1,4 +1,4 @@
-"""The "How good is it?" panel of each page, from results/final.json. Run: .venv/bin/python -m demo.results
+"""The "How good is it?" panel of the page, from results/final.json. Run: .venv/bin/python -m demo.results
 Needs the demo model to be scored: evaluate.py after shrink_eval.py on the test sets."""
 import json
 from pathlib import Path
@@ -22,17 +22,9 @@ def headline(res, base, name):
             + table(["", "All tests", "Clear winners"], rows))
 
 
-def dialect(res, base, name):
-    d, b = res["dialect"], base["words+chars, masked"]
-    m, o = {s: d[s][name]["accuracy"] for s in ["test", "news", "besstie"]}, {s: d[s]["opus"]["accuracy"] for s in ["test", "news", "besstie"]}
-    rows = [["This model", *(pc(m[s]) for s in m)], ["Claude Opus 5.6", *(pc(o[s]) for s in o)], ["Counting words", *(pc(b[s]["accuracy"]) for s in m)], ["Chance", "13%", "13%", "13%"]]
-    return ("<p>Right country out of eight, on websites the model never saw. Reviews and Reddit posts are closest to everyday writing.</p>"
-            + table(["", "Websites", "News", "Reviews and posts"], rows))
-
-
 if __name__ == "__main__":
     res = json.loads(Path("results/final.json").read_text())
-    for task, fn in [("headline", headline), ("dialect", dialect)]:
+    for task, fn in [("headline", headline)]:
         name = json.loads(Path(f"demo/{task}/model/manifest.json").read_text())["name"]
         try:
             html = fn(res, json.loads(Path(f"{task}/results/baselines.json").read_text()), name)

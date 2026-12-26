@@ -1,4 +1,4 @@
-"""Open both demos in Chromium at phone and desktop size, use them, and compare the scores with Python.
+"""Open the demo in Chromium at phone and desktop size, use it, and compare the scores with Python.
 .venv-export/bin/python -m demo.check [--shots folder]"""
 import argparse
 import functools
@@ -39,7 +39,7 @@ def main():
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=os.environ.get("CHROMIUM") or None, args=["--renderer-process-limit=1"])
         for size, opts in {"phone": p.devices["Pixel 7"], "desktop": {"viewport": {"width": 1280, "height": 900}}}.items():
-            for task in ["headline", "dialect"]:
+            for task in ["headline"]:
                 ctx = b.new_context(**opts)
                 page = ctx.new_page()
                 page.set_default_timeout(15000)
@@ -51,14 +51,10 @@ def main():
                 page.click("#load")
                 page.wait_for_function("ready", timeout=120000)
                 start = time.time() - t
-                if task == "headline":
-                    texts = ["Short one", "You Won't Believe What This 1 Dog Did Next…"]
-                    page.click(".choice >> nth=0")
-                    page.wait_for_selector("#next:not([hidden])")
-                    page.click("#rank")
-                else:
-                    texts = ["The colour of the car park was grey, whilst [NAME] went to the shops for [NUM] minutes."]
-                    page.click("#samples button >> nth=1")
+                texts = ["Short one", "You Won't Believe What This 1 Dog Did Next…"]
+                page.click(".choice >> nth=0")
+                page.wait_for_selector("#next:not([hidden])")
+                page.click("#rank")
                 page.wait_for_selector(".bar.top")
                 got = page.evaluate("t => engine.score(t)", texts)
                 gap = float(np.abs(np.array(got["scores"]) - np.array(python_scores(task, texts))).max())

@@ -3,7 +3,6 @@ import hashlib
 import json
 from pathlib import Path
 
-import numpy as np
 import pytest
 
 from common.text import nearest, norm
@@ -17,10 +16,9 @@ def rows(p):
 
 
 def test_frozen_hashes():
-    for sums in ["headline/frozen/test.sha256", "dialect/frozen/SHA256SUMS"]:
-        for line in Path(sums).read_text().splitlines():
-            h, name = line.split()
-            assert hashlib.sha256((Path(sums).parent / name).read_bytes()).hexdigest() == h, name
+    for line in Path("headline/frozen/test.sha256").read_text().splitlines():
+        h, name = line.split()
+        assert hashlib.sha256((Path("headline/frozen") / name).read_bytes()).hexdigest() == h, name
 
 
 def test_headline_test_set_rules():
@@ -42,18 +40,3 @@ def test_headline_no_overlap():
         # Similarity depends slightly on the corpus used for word weights, so allow a small margin over the build's limit.
         s, _ = nearest(heads[y], heads[x])
         assert (s >= NEAR + 0.1).mean() < 0.001, (x, y, float((s >= NEAR).mean()))
-
-
-@need("data/dialect/train.jsonl")
-def test_dialect_no_overlap_and_text_unchanged():
-    from dialect.build import shingles
-    train, val, test, news = (rows(f"data/dialect/{s}.jsonl") for s in ["train", "val", "test", "news"])
-    site = lambda d: {r["site"] for r in d}
-    assert not site(train) & (site(val) | site(test) | site(news)) and not site(val) & site(test)
-    seen = np.unique(np.concatenate([shingles(r["text"]) for r in train]))
-    for d in (val, test, news):
-        assert not np.isin(np.concatenate([shingles(r["text"]) for r in d]), seen).any()
-    for name in ["test", "news", "besstie"]:
-        frozen = {r["id"]: r["text_sha256"] for r in rows(f"dialect/frozen/{name}.jsonl")}
-        built = {r["id"]: hashlib.sha256(r["text"].encode()).hexdigest()[:32] for r in rows(f"data/dialect/{name}.jsonl")}
-        assert built == frozen

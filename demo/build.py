@@ -1,4 +1,4 @@
-"""Files the pages need besides the model: word lists, game pairs, contour lines. Run: .venv/bin/python -m demo.build"""
+"""Files the pages need besides the model: game pairs, contour lines. Run: .venv/bin/python -m demo.build"""
 import json
 import math
 from pathlib import Path
@@ -20,17 +20,13 @@ def contours():
 
 
 def main():
-    places = Path("dialect/places.txt").read_text().split()
-    Path("demo/dialect/words.json").write_text(json.dumps({"places": places, "words": json.loads(Path("dialect/mask_words.json").read_text())}, ensure_ascii=False, separators=(",", ":")))
-    Path("demo/dialect/mask.js").write_text(Path("dialect/mask.js").read_text())
     rows = {r["id"][-8:]: r for r in map(json.loads, Path("headline/frozen/test.jsonl").read_text().splitlines())}
     game = [{k: rows[i][k] for k in ["id", "a", "b", "clicks_a", "imp_a", "clicks_b", "imp_b"]} for i in GAME]
     Path("demo/headline/game.json").write_text(json.dumps(game, ensure_ascii=False, indent=1) + "\n")
-    for t in ["headline", "dialect"]:
-        p = Path(f"demo/{t}/index.html")
-        s = p.read_text()
-        a, b = s.index("<!-- contours -->"), s.index("<!-- /contours -->")
-        p.write_text(s[:a] + "<!-- contours -->" + contours() + s[b:])
+    p = Path("demo/headline/index.html")
+    s = p.read_text()
+    a, b = s.index("<!-- contours -->"), s.index("<!-- /contours -->")
+    p.write_text(s[:a] + "<!-- contours -->" + contours() + s[b:])
 
 
 if __name__ == "__main__":

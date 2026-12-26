@@ -37,11 +37,10 @@ def args(task, tiny, out, steps, *more):
             "--save-every", "5", "--eval-every", "10", *more]
 
 
-@pytest.mark.parametrize("task", ["headline", "dialect"])
-def test_can_overfit_a_few_examples(task, tiny, tmp_path):
-    train.main(args(task, tiny, tmp_path, 150, "--limit-train", "16", "--lr", "0.01", "--dropout", "0", "--eval-every", "150", "--save-every", "150"))
+def test_can_overfit_a_few_examples(tiny, tmp_path):
+    train.main(args("headline", tiny, tmp_path, 150, "--limit-train", "16", "--lr", "0.01", "--dropout", "0", "--eval-every", "150", "--save-every", "150"))
     c = torch.load(tmp_path / "checkpoint.pt", weights_only=False)
-    assert c["log"][-1]["train_loss"] < (0.45 if task == "headline" else 1.2)
+    assert c["log"][-1]["train_loss"] < 0.45
 
 
 def test_stop_and_resume_gives_the_same_model(tiny, tmp_path):
@@ -75,7 +74,7 @@ def test_swapping_headlines_flips_the_answer(tiny):
 
 
 def test_gpu_is_off_by_default():
-    assert os.environ["CUDA_VISIBLE_DEVICES"] == "" and train.parse(["dialect", "--model", "x", "--out", "y"]).device == "cpu"
+    assert os.environ["CUDA_VISIBLE_DEVICES"] == "" and train.parse(["headline", "--model", "x", "--out", "y"]).device == "cpu"
 
 
 def test_split_batches_give_the_same_gradients(tiny, tmp_path):

@@ -2,7 +2,7 @@
 gpu train <minutes> <name> -- .venv/bin/python gpu_jobs.py speed|train|auto --allow-gpu   (absolute paths for both)
 
 speed: a few minutes per model; writes results/speed.json with memory, speed and the time the full plan needs.
-train: for each task, settings are compared on validation, then the best is repeated with two more seeds.
+train: settings are compared on validation, then the best is repeated with two more seeds.
 auto:  speed, a line in the STATUS file, then train if the full plan takes under 15 hours.
 Test-set predictions are written for every run, but choices use validation log loss only."""
 import argparse
@@ -16,12 +16,11 @@ import train as T
 
 QWEN, S360, S135 = "Qwen/Qwen3-0.6B-Base", "HuggingFaceTB/SmolLM2-360M", "HuggingFaceTB/SmolLM2-135M"
 REV = {QWEN: "da87bfb608c14b7cf20ba1ce41287e8de496c0cd", S360: "f8027fd0eaeea54caa13c31d31b9fdc459c38b49", S135: "93efa2f097d58c2a74874c7e644dbc9b0cee75a2"}
-SETS = {"headline": ["val", "test"], "dialect": ["val", "test", "news", "besstie"]}
-EPOCHS = {"headline": 2, "dialect": 3}
+SETS = {"headline": ["val", "test"]}
+EPOCHS = {"headline": 2}
 # name -> (model, extra arguments). The other models use the setting that wins on Qwen.
 SETTINGS = {
     "headline": {"hard": ["--lr", "1e-4"], "soft": ["--lr", "1e-4", "--soft-targets"], "soft-lr3": ["--lr", "3e-4", "--soft-targets"]},
-    "dialect": {"lr1": ["--lr", "1e-4"], "lr3": ["--lr", "3e-4"], "lr1-r64": ["--lr", "1e-4", "--rank", "64"]},
 }
 RUNS = Path("runs/gpu")
 STATUS = Path.home() / "portfolio/agents/small-models/STATUS"
@@ -49,7 +48,7 @@ def speed(a):
     for task in SETS:
         for model in [QWEN, S360, S135]:
             s = go(task, f"speed-{model.split('/')[1]}", model, ["--lr", "1e-4"], a, "--steps", "120", "--eval-every", "120")
-            n = {"headline": 55422, "dialect": 72241}[task]
+            n = {"headline": 55422}[task]
             full = s["seconds_per_step"] * n / 32 * EPOCHS[task] * 1.1 + 60  # evaluation, loading and predictions
             repeats = {QWEN: 5, S360: 3, S135: 1}[model]
             seconds += full * repeats
@@ -63,10 +62,10 @@ def speed(a):
 
 def auto(a):
     r = speed(a)
-    q = r[f"dialect {QWEN}"]
+    q = r[f"headline {QWEN}"]
     with open(STATUS, "a") as f:
         f.write(f"{time.strftime('%FT%T%z')} GPU speed test: {q['seconds_per_step']} s/step and {q['peak_gpu_gb']} GB for the largest job "
-                f"(Qwen3-0.6B, dialect); full plan about {r['full_plan_hours']} hours\n")
+                f"(Qwen3-0.6B); full plan about {r['full_plan_hours']} hours\n")
         if r["full_plan_hours"] >= 15:
             f.write("QUESTION: the full training plan is over 15 hours. Suggested: drop the repeat seeds, which more than halves it\n")
     if r["full_plan_hours"] < 15:

@@ -11,7 +11,7 @@ PART = 20_000_000
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("task", choices=["headline", "dialect"])
+    ap.add_argument("task", choices=["headline"])
     ap.add_argument("onnx", type=Path)
     ap.add_argument("--temperature", type=float, default=1.0)
     ap.add_argument("--name", default="")
@@ -27,7 +27,7 @@ def main():
         (out / name).write_bytes(p)
         parts.append({"file": name, "bytes": len(p), "sha256": hashlib.sha256(p).hexdigest()})
     m = {"name": a.name, "task": a.task, "bytes": len(b), "sha256": hashlib.sha256(b).hexdigest(), "temperature": a.temperature,
-         "max_len": 64 if a.task == "headline" else 256, "parts": parts}
+         "max_len": 64, "parts": parts}
     (out / "manifest.json").write_text(json.dumps(m, indent=1) + "\n")
     print(a.task, len(parts), "parts", round(len(b) / 1e6), "MB")
 
