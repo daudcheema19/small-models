@@ -23,6 +23,7 @@
   </section>
   <section class="card" aria-labelledby="gh">
     <div class="row"><h2 id="gh">Your guess</h2><span class="quiet" id="count"></span></div>
+    <p class="quiet needs">You can play without the model. <a href="#mh">Download it<span class="size"></span></a> to see its guess too.</p>
     <div class="choices" id="choices"></div>
     <p class="verdict" id="verdict" role="status"></p>
     <div class="row"><button class="btn" id="next" hidden>Next pair</button><span class="quiet" id="tally"></span></div>
@@ -32,7 +33,7 @@
     <h2 id="oh">Try your own headlines</h2>
     <label>One headline per line, two to six<textarea id="own" rows="4">Local Bakery Gives Away Unsold Bread
 What This Baker Does With Unsold Bread Every Night Will Restore Your Faith In People</textarea></label>
-    <button class="btn" id="rank" disabled>Rank them</button>
+    <div class="row"><button class="btn" id="rank" disabled aria-describedby="rank-needs">Rank them</button><span class="quiet needs" id="rank-needs"><a href="#mh">Download the model<span class="size"></span></a> first to use this.</span></div>
     <ul class="bars" id="bars" aria-live="polite"></ul>
     <p class="note">The model learned from one site's readers between 2013 and 2015. It knows what they clicked, not what is true, good or likely to work today.</p>
   </section>
@@ -47,7 +48,7 @@ What This Baker Does With Unsold Bread Every Night Will Restore Your Faith In Pe
 <script>
 const $ = id => document.getElementById(id), pct = x => `${Math.round(100 * x)}%`;
 let temp = 1, ready = false, game = [], at = 0, you = 0, model = 0, both = 0;
-const engine = makeEngine($("load"), $("status"), m => { temp = m.temperature; ready = true; $("rank").disabled = false; });
+const engine = makeEngine($("load"), $("status"), m => { temp = m.temperature; ready = true; $("rank").disabled = false; document.querySelectorAll(".needs").forEach(e => { e.hidden = true; }); });
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
 function show() {
@@ -77,7 +78,7 @@ async function answer(pick) {
       both++; model += its === won;
       text += ` The model was ${its === won ? "right" : "wrong"}, giving the winner a ${pct(won === "a" ? pa : 1 - pa)} chance.`;
     } catch (e) { /* the status line already says what happened */ }
-  } else text += " Start the model above to see its guess too.";
+  }
   $("verdict").textContent = text;
   $("tally").textContent = `You: ${you} of ${at + 1}` + (both ? `. Model: ${model} of ${both}` : "");
   $("next").hidden = false;
@@ -101,7 +102,11 @@ $("rank").onclick = async () => {
   } finally { $("rank").disabled = false; }
 };
 fetch("game.json").then(r => r.json()).then(g => { game = g; show(); });
-fetch("model/manifest.json").then(r => r.json()).then(m => { $("load").textContent = `Download the model (${Math.round(m.bytes / 1e6)} MB)`; });
+fetch("model/manifest.json").then(r => r.json()).then(m => {
+  const size = ` (${Math.round(m.bytes / 1e6)} MB)`;
+  $("load").textContent = `Download the model${size}`;
+  document.querySelectorAll(".size").forEach(e => { e.textContent = size; });
+});
 fetch("results.html").then(r => r.ok ? r.text() : "").then(h => { $("results").innerHTML = h; $("how").hidden = !h; });
 </script>
 </body>
